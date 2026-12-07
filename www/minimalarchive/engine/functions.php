@@ -215,6 +215,56 @@ function getImagesInFolder(?string $folder = null, string $order = 'asc')
 }
 
 /**
+ * Convert a raster image to WebP when GD supports it.
+ * Returns true only when a non-empty destination file was written.
+ */
+function convert_image_to_webp(string $source, string $destination, int $quality = 82): bool
+{
+    if (!extension_loaded('gd') || !function_exists('imagewebp') || !is_file($source)) {
+        return false;
+    }
+
+    $info = @getimagesize($source);
+    if (!$info || !isset($info[2])) {
+        return false;
+    }
+
+    $image = false;
+    switch ($info[2]) {
+        case IMAGETYPE_JPEG:
+            if (function_exists('imagecreatefromjpeg')) {
+                $image = @imagecreatefromjpeg($source);
+            }
+            break;
+        case IMAGETYPE_PNG:
+            if (function_exists('imagecreatefrompng')) {
+                $image = @imagecreatefrompng($source);
+                if ($image) {
+                    imagepalettetotruecolor($image);
+                    imagealphablending($image, true);
+                    imagesavealpha($image, true);
+                }
+            }
+            break;
+        case IMAGETYPE_BMP:
+            if (function_exists('imagecreatefrombmp')) {
+                $image = @imagecreatefrombmp($source);
+            }
+            break;
+    }
+
+    if (!$image) {
+        return false;
+    }
+
+    $quality = max(0, min(100, $quality));
+    $ok = @imagewebp($image, $destination, $quality);
+    unset($image);
+
+    return $ok && is_file($destination) && filesize($destination) > 0;
+}
+
+/**
  * Checks if folder is writable
  * @param  string $folder
  * @return boolean         [description]

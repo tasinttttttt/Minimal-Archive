@@ -144,4 +144,28 @@ final class FunctionsTest extends TestCase
             $css
         );
     }
+
+    public function testConvertImageToWebp(): void
+    {
+        if (!extension_loaded('gd') || !function_exists('imagewebp') || !function_exists('imagepng')) {
+            $this->markTestSkipped('GD with WebP support is required.');
+        }
+
+        $src = __DIR__ . '/tmp-test-' . bin2hex(random_bytes(4)) . '.png';
+        $dst = __DIR__ . '/tmp-test-' . bin2hex(random_bytes(4)) . '.webp';
+
+        try {
+            $image = imagecreatetruecolor(10, 10);
+            imagefill($image, 0, 0, imagecolorallocate($image, 10, 20, 30));
+            imagepng($image, $src);
+            unset($image);
+
+            $this->assertTrue(convert_image_to_webp($src, $dst));
+            $this->assertFileExists($dst);
+            $this->assertSame('image/webp', mime_content_type($dst));
+        } finally {
+            @unlink($src);
+            @unlink($dst);
+        }
+    }
 }

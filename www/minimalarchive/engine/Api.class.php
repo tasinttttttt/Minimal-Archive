@@ -53,16 +53,49 @@ class Api
                 // Rejects non-images and files above the limit using finfo MIME detection.
                 check_uploadedfile($file, 20 * 1024 * 1024);
                 $filename = save_file($file, $file['name'], $this->imageFolder);
+                $filename = $this->convertUploadedToWebp($filename);
+                $savedExtension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
                 $data[] = [
                     'name' => $filename,
-                    'type' => $file['type'],
-                    'extension' => pathinfo($filename, PATHINFO_EXTENSION)
+                    'type' => $savedExtension === 'webp' ? 'image/webp' : $file['type'],
+                    'extension' => $savedExtension
                 ];
             }
             json_response('ok', 200, $data);
         } catch (\Exception $e) {
             json_response($e->getMessage(), 400);
         }
+    }
+
+    /**
+     * Replace a freshly uploaded raster image with a WebP copy when possible.
+     * Original file is kept if conversion is unavailable or fails.
+     */
+    private function convertUploadedToWebp(string $filename): string
+    {
+        $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        if (!in_array($extension, ['jpg', 'jpeg', 'png', 'bmp'], true)) {
+            return $filename;
+        }
+
+        $base = pathinfo($filename, PATHINFO_FILENAME);
+        $webpName = $base . '.webp';
+        $source = $this->imageFolder . DS . $filename;
+        $destination = $this->imageFolder . DS . $webpName;
+        if (file_exists($destination)) {
+            $webpName = $base . '_' . bin2hex(random_bytes(4)) . '.webp';
+            $destination = $this->imageFolder . DS . $webpName;
+        }
+
+        if (convert_image_to_webp($source, $destination)) {
+            if (@unlink($source)) {
+                return $webpName;
+            }
+            // Could not remove the original; drop the copy to avoid duplicates.
+            @unlink($destination);
+        }
+
+        return $filename;
     }
 
     /**

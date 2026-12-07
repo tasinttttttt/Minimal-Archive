@@ -6,6 +6,9 @@
     "require": {
         "php": ">=8.1"
     },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5"
+    },
     "autoload": {
         "psr-4": {
             "MinimalArchive\\": "minimalarchive/"
@@ -13,6 +16,7 @@
     },
     "bin": ["bin/minimal-archive-setup"],
     "scripts": {
+        "test": "phpunit",
         "post-autoload-dump": [
             "@php bin/minimal-archive-setup"
         ]
