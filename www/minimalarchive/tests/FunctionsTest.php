@@ -68,7 +68,12 @@ final class FunctionsTest extends TestCase
             'file.name',
             'file4name',
             'file name',
-            '✨💥✨'
+            '✨💥✨',
+            'a-b.png',
+            'a,b.png',
+            'a-b,c.png',
+            '-21.1858212,165.0855024.png',
+            '21.1858212,165.0855024.png',
         ];
         foreach ($windows_reserved as $filename) {
             $this->assertSame("_$filename", sanitize_filename($filename));

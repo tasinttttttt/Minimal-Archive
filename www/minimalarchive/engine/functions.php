@@ -685,14 +685,24 @@ function sanitize_filename(?string $filename = null, ?string $replace = '-'): st
         return bin2hex(random_bytes(4));
     }
 
+    // Note whether the name legitimately starts with a hyphen, so we can
+    // keep coordinate-style names like "-21.18,165.08.png" while still
+    // dropping hyphens introduced by replacing reserved characters.
+    $keepLeadingHyphen = str_starts_with(ltrim($filename, ' .'), '-');
+
     // Remove control characters and null bytes
     $filename = preg_replace('/[\x00-\x1f\x7f]/u', '', $filename);
 
     // Replace sequences of reserved characters and shell metacharacters with a single hyphen
     $filename = preg_replace('/[<>:"\/\\\\|?*&$#()\[\]{}\'!~;]+/', '-', $filename);
 
-    // Remove leading/trailing periods, spaces, and hyphens
-    $filename = trim($filename, ' .-');
+    // Remove leading/trailing periods and spaces, and hyphens left behind by
+    // the replacement above (unless the original name started with one).
+    $filename = trim($filename, ' .');
+    $filename = rtrim($filename, '-');
+    if (!$keepLeadingHyphen) {
+        $filename = ltrim($filename, '-');
+    }
 
     // Handle Windows reserved device names
     $reserved_names = [
