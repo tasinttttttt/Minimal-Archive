@@ -198,7 +198,8 @@ function getImagesInFolder(?string $folder = null, string $order = 'asc')
         'jpeg',
         'png',
         'avif',
-        'webp'
+        'webp',
+        'bmp'
     );
     try {
         $images = getFilenamesInFolder($folder, $supported_formats);
@@ -212,6 +213,195 @@ function getImagesInFolder(?string $folder = null, string $order = 'asc')
     } catch (Exception $e) {
         throw $e;
     }
+}
+
+/**
+ * Normalize an image folder to a path relative to the site root.
+ */
+function image_folder_relative(string $folder): string
+{
+    $folder = rtrim(str_replace('\\', '/', $folder), '/');
+    $root = rtrim(str_replace('\\', '/', ROOT_FOLDER), '/');
+
+    if ($folder === $root) {
+        return '';
+    }
+    if (str_starts_with($folder, $root . '/')) {
+        return substr($folder, strlen($root) + 1);
+    }
+    return trim($folder, '/');
+}
+
+/**
+ * Absolute path to an image inside a configured image folder.
+ */
+function image_source_path(string $folder, string $filename): string
+{
+    $relative = image_folder_relative($folder);
+    $directory = $relative === ''
+        ? ROOT_FOLDER
+        : ROOT_FOLDER . DS . str_replace('/', DS, $relative);
+
+    return $directory . DS . basename($filename);
+}
+
+/**
+ * Cache-busting version for an image based on its mtime and size.
+ */
+function image_version(string $folder, string $filename): string
+{
+    $path = image_source_path($folder, $filename);
+    if (!is_file($path)) {
+        return '';
+    }
+
+    return (string) @filemtime($path) . '-' . (string) @filesize($path);
+}
+
+/**
+ * Public URL for the original image.
+ */
+function image_full_url(string $folder, string $filename): string
+{
+    $relative = image_folder_relative($folder);
+    $path = ($relative !== '' ? $relative . '/' : '') . rawurlencode(basename($filename));
+
+    return url($path);
+}
+
+/**
+ * Public URL for a generated preview thumbnail.
+ */
+function image_thumbnail_url(string $folder, string $filename, int $width): string
+{
+    $query = 'thumb?file=' . rawurlencode(basename($filename)) . '&w=' . (int) $width;
+    $version = image_version($folder, $filename);
+    if ($version !== '') {
+        $query .= '&v=' . rawurlencode($version);
+    }
+
+    return url($query);
+}
+
+/**
+ * Build a srcset string for the configured thumbnail widths.
+ */
+function image_preview_srcset(string $folder, string $filename, array $widths = THUMBNAIL_WIDTHS): string
+{
+    $path = image_source_path($folder, $filename);
+    $info = @getimagesize($path);
+    if (!$info || empty($info[0])) {
+        return '';
+    }
+
+    $originalWidth = (int) $info[0];
+    $widths = array_values(array_unique(array_map('intval', $widths)));
+    sort($widths);
+
+    $candidates = [];
+    foreach ($widths as $width) {
+        if ($width <= 0) {
+            continue;
+        }
+        if ($originalWidth <= $width) {
+            $candidates[$originalWidth] = image_full_url($folder, $filename);
+            break;
+        }
+        $candidates[$width] = image_thumbnail_url($folder, $filename, $width);
+    }
+
+    if (!$candidates) {
+        return '';
+    }
+    ksort($candidates);
+
+    $parts = [];
+    foreach ($candidates as $width => $url) {
+        $parts[] = $url . ' ' . $width . 'w';
+    }
+
+    return implode(', ', $parts);
+}
+
+/**
+ * Image payload used by the API and editor gallery.
+ */
+function image_payload(string $folder, string $filename): array
+{
+    $filename = basename($filename);
+
+    return [
+        'src' => image_full_url($folder, $filename),
+        'thumb' => image_thumbnail_url($folder, $filename, 800),
+        'filename' => htmlspecialchars($filename, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+    ];
+}
+
+/**
+ * Create a downscaled WebP preview for the thumbnail endpoint.
+ */
+function create_thumbnail(string $source, string $destination, int $maxWidth = 800, int $quality = 82): bool
+{
+    if (!extension_loaded('gd') || !function_exists('imagewebp') || !is_file($source)) {
+        return false;
+    }
+
+    $info = @getimagesize($source);
+    if (!$info || empty($info[0]) || empty($info[1])) {
+        return false;
+    }
+
+    $width = (int) $info[0];
+    $height = (int) $info[1];
+    $maxWidth = max(1, $maxWidth);
+    if ($width <= $maxWidth) {
+        // The original is already small enough; let the endpoint serve it.
+        return false;
+    }
+
+    $type = (int) ($info[2] ?? 0);
+    $image = false;
+    if ($type === IMAGETYPE_JPEG && function_exists('imagecreatefromjpeg')) {
+        $image = @imagecreatefromjpeg($source);
+    } elseif ($type === IMAGETYPE_PNG && function_exists('imagecreatefrompng')) {
+        $image = @imagecreatefrompng($source);
+    } elseif ($type === IMAGETYPE_GIF && function_exists('imagecreatefromgif')) {
+        $image = @imagecreatefromgif($source);
+    } elseif ($type === IMAGETYPE_BMP && function_exists('imagecreatefrombmp')) {
+        $image = @imagecreatefrombmp($source);
+    } elseif ($type === IMAGETYPE_WEBP && function_exists('imagecreatefromwebp')) {
+        $image = @imagecreatefromwebp($source);
+    } elseif (defined('IMAGETYPE_AVIF') && $type === IMAGETYPE_AVIF && function_exists('imagecreatefromavif')) {
+        $image = @imagecreatefromavif($source);
+    }
+
+    if (!$image) {
+        return false;
+    }
+
+    if (function_exists('imagepalettetotruecolor')) {
+        @imagepalettetotruecolor($image);
+    }
+
+    $newWidth = $maxWidth;
+    $newHeight = max(1, (int) round($height * ($newWidth / $width)));
+    $thumbnail = imagecreatetruecolor($newWidth, $newHeight);
+    if (!$thumbnail) {
+        unset($image);
+        return false;
+    }
+
+    imagealphablending($thumbnail, false);
+    imagesavealpha($thumbnail, true);
+    $transparent = imagecolorallocatealpha($thumbnail, 0, 0, 0, 127);
+    imagefilledrectangle($thumbnail, 0, 0, $newWidth, $newHeight, $transparent);
+    imagecopyresampled($thumbnail, $image, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
+
+    $quality = max(0, min(100, $quality));
+    $ok = @imagewebp($thumbnail, $destination, $quality);
+    unset($thumbnail, $image);
+
+    return $ok && is_file($destination) && filesize($destination) > 0;
 }
 
 /**

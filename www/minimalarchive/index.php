@@ -73,11 +73,18 @@ try {
             <section class="Gallery">
                 <?php
                 foreach ($images as $image) {
+                    $rawImage = htmlspecialchars_decode($image, ENT_QUOTES);
+                    $safeImage = htmlspecialchars($rawImage, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                    $thumbnail = image_thumbnail_url($imagesdir, $rawImage, 800);
+                    $srcset = image_preview_srcset($imagesdir, $rawImage);
+                    $fullImage = image_full_url($imagesdir, $rawImage);
                     $output = "<div class='Image'>";
                     $output .= "<div class='Image__container'>";
-                    $output .= "<img class='lazy miniarch' src='" . url('assets/css/loading.gif') . "' data-filename='" . $image . "' data-src='" . url("$imagesdir/$image") . "' title='" . $image . "'/>";
+                    $output .= "<img class='lazy miniarch' src='" . url('assets/css/loading.gif') . "' data-src='" . $thumbnail . "'"
+                        . ($srcset ? " data-srcset='" . $srcset . "' data-sizes='(min-width: 1280px) 10vw, (min-width: 720px) 20vw, 100vw'" : '')
+                        . " data-full='" . $fullImage . "' data-filename='" . $safeImage . "' title='" . $safeImage . "'/>";
                     $output .= "</div>";
-                    $output .= "<div class='Image__caption'><span>" . pathinfo($image, PATHINFO_FILENAME) . "</span></div>";
+                    $output .= "<div class='Image__caption'><span>" . htmlspecialchars(pathinfo($rawImage, PATHINFO_FILENAME), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</span></div>";
                     $output .= "</div>";
                     echo $output;
                 } ?>

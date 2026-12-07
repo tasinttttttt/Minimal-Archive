@@ -22,6 +22,10 @@ define('VAR_FOLDER', (
     && file_exists($legacyVarFolder . DS . '.account')
 ) ? $legacyVarFolder : $defaultVarFolder);
 
+// Generated preview thumbnails are cached outside the public image folder.
+define('THUMBNAIL_WIDTHS', [400, 800, 1200]);
+define('THUMBNAIL_CACHE_FOLDER', VAR_FOLDER . DS . 'thumbnails');
+
 define('DEFAULT_ACCOUNTFILE', VAR_FOLDER . DS . '.account');
 define('DEFAULT_SESSIONSFILE', VAR_FOLDER . DS . '.sessions');
 define('DEFAULT_LOGFILE', VAR_FOLDER . DS . 'debug.log');

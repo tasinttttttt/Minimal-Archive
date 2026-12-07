@@ -168,4 +168,38 @@ final class FunctionsTest extends TestCase
             @unlink($dst);
         }
     }
+
+    public function testCreateThumbnailDownscales(): void
+    {
+        if (!extension_loaded('gd') || !function_exists('imagewebp') || !function_exists('imagepng')) {
+            $this->markTestSkipped('GD with WebP support is required.');
+        }
+
+        $src = __DIR__ . '/tmp-thumb-' . bin2hex(random_bytes(4)) . '.png';
+        $dst = __DIR__ . '/tmp-thumb-' . bin2hex(random_bytes(4)) . '.webp';
+
+        try {
+            $image = imagecreatetruecolor(100, 50);
+            imagefill($image, 0, 0, imagecolorallocate($image, 10, 20, 30));
+            imagepng($image, $src);
+            unset($image);
+
+            $this->assertTrue(create_thumbnail($src, $dst, 20));
+            $this->assertFileExists($dst);
+            $this->assertSame('image/webp', mime_content_type($dst));
+            $size = getimagesize($dst);
+            $this->assertSame(20, $size[0]);
+            $this->assertSame(10, $size[1]);
+        } finally {
+            @unlink($src);
+            @unlink($dst);
+        }
+    }
+
+    public function testImageFolderRelative(): void
+    {
+        $this->assertSame('images', image_folder_relative('images'));
+        $this->assertSame('nested/images', image_folder_relative('/nested/images/'));
+        $this->assertSame('images', image_folder_relative(ROOT_FOLDER . DS . 'images'));
+    }
 }

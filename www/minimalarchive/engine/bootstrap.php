@@ -42,6 +42,10 @@ new Router(array(
         "script" => BASE_FOLDER . DS . 'api.php'
     ),
     array(
+        "match" => "/(\bthumb)\/?$/",
+        "script" => BASE_FOLDER . DS . 'thumb.php'
+    ),
+    array(
         "match" => "/./",
         "script" => BASE_FOLDER . DS . '404.php'
     ),

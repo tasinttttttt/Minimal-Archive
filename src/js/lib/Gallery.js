@@ -128,14 +128,20 @@ class Gallery {
       return;
     }
 
-    const snapshots = images.map((image) => ({
-      filename: image.filename,
-      src:
-        image.dom?.querySelector("img")?.getAttribute("data-src") ??
-        image.src ??
-        image.url ??
-        null,
-    }));
+    const snapshots = images.map((image) => {
+      const img = image.dom?.querySelector("img");
+      return {
+        filename: image.filename,
+        src:
+          img?.getAttribute("data-src") ??
+          image.thumb ??
+          image.src ??
+          image.url ??
+          null,
+        full:
+          img?.getAttribute("data-full") ?? (image.dom ? null : image.src) ?? null,
+      };
+    });
 
     this._removeActiveListeners();
     this._images = [];
@@ -152,9 +158,9 @@ class Gallery {
         const cmp = collator.compare(a.filename ?? "", b.filename ?? "");
         return sortOrder === "desc" ? -cmp : cmp;
       })
-      .forEach(({ src, filename }) => {
+      .forEach(({ src, filename, full }) => {
         if (src && filename) {
-          this.addImage(this._buildImageDom(src, filename));
+          this.addImage(this._buildImageDom(src, filename, full));
         }
       });
 
@@ -332,11 +338,12 @@ class Gallery {
     });
   }
 
-  _buildImageDom(src, filename) {
+  _buildImageDom(src, filename, full = null) {
+    const fullAttr = full ? ` data-full="${removeHtml(full)}"` : "";
     return htmlToElement(`
       <div class="Image">
         <div class="Image__container">
-          <img class="lazy miniarch" src="./assets/css/loading.gif" data-src="${src}" data-filename="${filename}" title="${filename} preview" />
+          <img class="lazy miniarch" src="./assets/css/loading.gif" data-src="${src}"${fullAttr} data-filename="${filename}" title="${filename} preview" />
         </div>
         <div class="Image__caption"><span contenteditable="true">${stripExtension(filename)}</span></div>
       </div>

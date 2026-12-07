@@ -114,6 +114,7 @@ class Image {
   _setStatus(value) {
     if (this._status === value) return; // Early exit if no change
     this._status = value;
+    this._applySourceStatus();
     this.applyStyle();
     if (this._dom) {
       this._dom.dispatchEvent(new Event(EVENT_STATUS_CHANGE));
@@ -123,6 +124,33 @@ class Image {
         detail: { image: this._status ? this : null },
       }),
     );
+  }
+
+  /**
+   * Show the full-size image while active, then fall back to the thumbnail.
+   */
+  _applySourceStatus() {
+    const img = this._dom?.querySelector("img");
+    if (!img) return;
+
+    if (this._status) {
+      const full = img.getAttribute("data-full");
+      if (full && img.getAttribute("src") !== full) {
+        img.removeAttribute("srcset");
+        img.removeAttribute("sizes");
+        img.src = full;
+      }
+      return;
+    }
+
+    const src = img.getAttribute("data-src");
+    const srcset = img.getAttribute("data-srcset");
+    const sizes = img.getAttribute("data-sizes");
+    if (srcset) img.setAttribute("srcset", srcset);
+    else img.removeAttribute("srcset");
+    if (sizes) img.setAttribute("sizes", sizes);
+    else img.removeAttribute("sizes");
+    if (src) img.src = src;
   }
 
   generateDom(src, filename, caption) {

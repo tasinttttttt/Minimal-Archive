@@ -173,10 +173,7 @@ class Api
                 if (!in_array($rawImage, $requested, true)) {
                     @unlink($this->imageFolder . DS . $rawImage);
                 } else {
-                    $result[] = [
-                        'src' => url(str_replace(ROOT_FOLDER, '', $this->imageFolder) . DS . $rawImage),
-                        'filename' => htmlspecialchars($rawImage, ENT_QUOTES, 'UTF-8')
-                    ];
+                    $result[] = image_payload($this->imageFolder, $rawImage);
                 }
             }
             return $result;
@@ -208,10 +205,7 @@ class Api
                 if (array_key_exists('filename', $image) && array_key_exists('newfilename', $image)) {
                     if (in_array($image['filename'], $rawExistingImages, true)) {
                         $filename = update_filename($this->imageFolder . DS . $image['filename'], $image['newfilename']);
-                        $result[] = array(
-                            'src' => url(str_replace(ROOT_FOLDER, '', $this->imageFolder) . DS . pathinfo($filename, PATHINFO_FILENAME) . '.' . pathinfo($filename, PATHINFO_EXTENSION)),
-                            'filename' => pathinfo($filename, PATHINFO_FILENAME) . '.' . pathinfo($filename, PATHINFO_EXTENSION)
-                        );
+                        $result[] = image_payload($this->imageFolder, pathinfo($filename, PATHINFO_BASENAME));
                     }
                 }
             }
