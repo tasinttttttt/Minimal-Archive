@@ -121,9 +121,9 @@ if (!has_meta()) {
                     <fieldset>
                         <legend><?= translate('advanced') ?></legend>
                         <div class="pure-control-group">
-                            <label for="imagefolder"><?= translate('custom_image_folder') ?></label>
-                            <input id="imagefolder" type="text" class="pure-input-1-2"
-                                placeholder="Folder name without trailing slash (default: images)" name="imagefolder">
+                            <label for="imagesfolder"><?= translate('custom_image_folder') ?></label>
+                            <input id="imagesfolder" type="text" class="pure-input-1-2"
+                                placeholder="Folder name without trailing slash (default: images)" name="imagesfolder">
                         </div>
                     </fieldset>
 

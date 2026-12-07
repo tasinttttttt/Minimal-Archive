@@ -17,7 +17,7 @@ function get_sanitizedform(array $args): array
         'email' => isset($args['email']) ? sanitize_email($args['email']) : null,
         'password' => isset($args['password']) ? sanitize_password($args['password']) : null,
         'title' => isset($args['title']) ? sanitize_text($args['title']) : null,
-        'imagesfolder' => isset($args['imagesfolder']) ? rtrim(ltrim(sanitize_text($args['imagesfolder']), '/')) : pathinfo(DEFAULT_IMAGEFOLDER, PATHINFO_FILENAME),
+        'imagesfolder' => sanitize_image_folder($args['imagesfolder'] ?? $args['imagefolder'] ?? null),
         'description' => isset($args['description']) ? sanitize_text($args['description']) : null,
         'note' => isset($args['note']) ? sanitize_text($args['note']) : null,
         'sortorder' => isset($args['sortorder']) && in_array($args['sortorder'], ['asc', 'desc']) ? $args['sortorder'] : 'asc',

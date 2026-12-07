@@ -88,4 +88,44 @@ final class FunctionsTest extends TestCase
             $this->assertSame($filename, sanitize_filename($filename));
         }
     }
+
+    public function testSanitizeHtml(): void
+    {
+        $this->assertSame(
+            '<p>hi <strong>there</strong></p>',
+            sanitize_html('<p onclick="alert(1)">hi <strong>there</strong></p>')
+        );
+        $this->assertSame('', sanitize_html('<script>alert(1)</script>'));
+        $this->assertSame('text', sanitize_html('<img src=x onerror=alert(1)>text'));
+        $this->assertSame('safe', sanitize_html('<iframe src="//evil"></iframe>safe'));
+        $this->assertSame('<p>styled</p>', sanitize_html('<p style="color:red">styled</p>'));
+    }
+
+    public function testSanitizeHexColor(): void
+    {
+        $this->assertSame('#fff', sanitize_hex_color('#fff'));
+        $this->assertSame('#abcdef', sanitize_hex_color('#abcdef'));
+        $this->assertSame('#12345678', sanitize_hex_color('#12345678'));
+        $this->assertSame('#c0c0c0', sanitize_hex_color('red'));
+        $this->assertSame('#c0c0c0', sanitize_hex_color('#12'));
+        $this->assertSame('#c0c0c0', sanitize_hex_color('#gggggg'));
+    }
+
+    public function testSanitizeFontFamily(): void
+    {
+        $this->assertSame('Arial, sans-serif', sanitize_font_family('Arial, sans-serif'));
+        $this->assertSame(default_font_family(), sanitize_font_family('Arial; background:url(x)'));
+        $this->assertSame(default_font_family(), sanitize_font_family('<script>'));
+    }
+
+    public function testSanitizeImageFolder(): void
+    {
+        $this->assertSame('images', sanitize_image_folder('images'));
+        $this->assertSame('a b/c-d', sanitize_image_folder('a b/c-d'));
+        $this->assertSame('images', sanitize_image_folder('../etc'));
+        $this->assertSame('images', sanitize_image_folder('a/../../b'));
+        $this->assertSame('images', sanitize_image_folder('/abs/path'));
+        $this->assertSame('images', sanitize_image_folder('C:evil'));
+        $this->assertSame('images', sanitize_image_folder(''));
+    }
 }

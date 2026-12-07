@@ -9,12 +9,6 @@ class Api
         private string $metaFile = DEFAULT_METAFILE
     ) {}
 
-    private function sanitizeHtml(string $html): string
-    {
-        $allowedTags = defined('ALLOWED_HTML_TAGS') ? ALLOWED_HTML_TAGS : '<p><br><strong><em><u><span>';
-        return strip_tags($html, $allowedTags);
-    }
-
     /**
      * Upload operation handle
      */
@@ -25,13 +19,20 @@ class Api
             if (!$imagesdir) {
                 throw new \Exception(self::ERROR_NO_IMAGE_FOLDER, 1);
             }
+            $allowed_extensions = ['gif', 'jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp'];
             $data = [];
             foreach ($files as $file) {
+                $extension = strtolower(pathinfo($file['name'] ?? '', PATHINFO_EXTENSION));
+                if (!in_array($extension, $allowed_extensions, true)) {
+                    throw new \Exception('invalid_file_type', 1);
+                }
+                // Rejects non-images and files above the limit using finfo MIME detection.
+                check_uploadedfile($file, 20 * 1024 * 1024);
                 $filename = save_file($file, $file['name'], $this->imageFolder);
                 $data[] = [
                     'name' => $filename,
                     'type' => $file['type'],
-                    'extension' => pathinfo($file['name'], PATHINFO_EXTENSION)
+                    'extension' => pathinfo($filename, PATHINFO_EXTENSION)
                 ];
             }
             json_response('ok', 200, $data);
@@ -54,9 +55,14 @@ class Api
             $result = [];
             foreach ($data as $key => $value) {
                 if ($key !== 'images' && !is_array($value)) {
-                    $sanitizedValue = in_array($key, ['note', 'title', 'description'])
-                        ? $this->sanitizeHtml(trim($value))
-                        : trim($value);
+                    $sanitizedValue = match ($key) {
+                        'note' => sanitize_html(trim((string) $value)),
+                        'title', 'description' => trim(strip_tags((string) $value)),
+                        'bgcolor' => sanitize_hex_color($value, '#c0c0c0'),
+                        'textcolor' => sanitize_hex_color($value, '#333'),
+                        'fontfamily' => sanitize_font_family($value),
+                        default => trim((string) $value),
+                    };
                     if (array_key_exists($key, $meta)) {
                         $meta[$key] = $sanitizedValue;
                         $result[$key] = $meta[$key];

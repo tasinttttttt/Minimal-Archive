@@ -242,7 +242,7 @@ function folder_is_writable(string $folder)
  */
 function check_uploadedfile($file, $max_filesize = 2097152)
 {
-    $allowed_mimes = ['image/gif', 'image/jpeg', 'image/png', 'image/webp', 'image/avif'];
+    $allowed_mimes = ['image/gif', 'image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/bmp', 'image/x-ms-bmp'];
 
     if (!$file || !is_array($file) || !array_key_exists('tmp_name', $file)) {
         throw new Exception("no_file", 1);
@@ -559,7 +559,7 @@ function getindex_sessionbykey($id, $key, $sessions)
             }
         }
     }
-    return $i;
+    return -1;
 }
 
 /**
@@ -674,6 +674,149 @@ function put_error(string $message)
 function put_success(string $message): void
 {
     echo "<aside class=\"notice success\">" . htmlspecialchars($message) . "</aside>";
+}
+
+/**
+ * Return the default font stack used when none is configured.
+ */
+function default_font_family(): string
+{
+    return '"Arcadia Textbook", "SF Mono", "Arcadia", "Zwizz", "Fira Code", "IBM Plex Mono", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Open Sans", "Helvetica Neue", sans-serif';
+}
+
+/**
+ * Sanitize a hex color, falling back when the value is not a valid color.
+ */
+function sanitize_hex_color(?string $color, string $fallback = '#c0c0c0'): string
+{
+    $color = trim((string) $color);
+    if (preg_match('/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/', $color)) {
+        return $color;
+    }
+    return $fallback;
+}
+
+/**
+ * Sanitize a CSS font-family value, rejecting anything that could break out
+ * of the declaration.
+ */
+function sanitize_font_family(?string $family, ?string $fallback = null): string
+{
+    $family = trim((string) $family);
+    $fallback = $fallback ?? default_font_family();
+    if ($family === '' || strlen($family) > 300) {
+        return $fallback;
+    }
+    // Letters, digits, spaces, commas, quotes, hyphens, underscores only.
+    if (!preg_match('/^[A-Za-z0-9\s,\'"_-]+$/', $family)) {
+        return $fallback;
+    }
+    return $family;
+}
+
+/**
+ * Sanitize user-provided HTML with a strict tag allowlist.
+ * Disallowed tags are unwrapped; script-like elements are removed entirely;
+ * all attributes are stripped.
+ */
+function sanitize_html(?string $html = ''): string
+{
+    $html = (string) $html;
+    if (trim($html) === '') {
+        return '';
+    }
+
+    $allowed = ['p', 'br', 'strong', 'em', 'u', 'span'];
+    $doc = new DOMDocument('1.0', 'UTF-8');
+    $previous = libxml_use_internal_errors(true);
+    $doc->loadHTML(
+        '<?xml encoding="UTF-8"><div>' . $html . '</div>',
+        LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD
+    );
+    libxml_clear_errors();
+    libxml_use_internal_errors($previous);
+
+    $root = $doc->getElementsByTagName('div')->item(0);
+    if (!$root) {
+        return htmlspecialchars(strip_tags($html), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    $removeEntirely = ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template'];
+    $clean = function (DOMNode $node) use (&$clean, $allowed, $removeEntirely): void {
+        if ($node->nodeType === XML_COMMENT_NODE) {
+            $node->parentNode?->removeChild($node);
+            return;
+        }
+        if ($node->nodeType !== XML_ELEMENT_NODE) {
+            return;
+        }
+
+        foreach (iterator_to_array($node->attributes) as $attribute) {
+            $node->removeAttribute($attribute->nodeName);
+        }
+
+        $name = strtolower($node->nodeName);
+        if (!in_array($name, $allowed, true)) {
+            if (in_array($name, $removeEntirely, true)) {
+                $node->parentNode?->removeChild($node);
+                return;
+            }
+            // Unwrap unknown tags, keeping their text content.
+            while ($node->firstChild) {
+                $node->parentNode?->insertBefore($node->firstChild, $node);
+            }
+            $node->parentNode?->removeChild($node);
+            return;
+        }
+
+        foreach (iterator_to_array($node->childNodes) as $child) {
+            $clean($child);
+        }
+    };
+
+    foreach (iterator_to_array($root->childNodes) as $child) {
+        $clean($child);
+    }
+
+    $result = '';
+    foreach ($root->childNodes as $child) {
+        $result .= $doc->saveHTML($child);
+    }
+    return trim($result);
+}
+
+/**
+ * Sanitize a relative image-folder path and reject traversal attempts.
+ */
+function sanitize_image_folder(?string $folder, ?string $default = null): string
+{
+    $default = $default ?? pathinfo(DEFAULT_IMAGEFOLDER, PATHINFO_FILENAME);
+    $folder = trim((string) $folder);
+    $folder = str_replace('\\', '/', $folder);
+    // Reject absolute paths before normalizing.
+    if (str_starts_with($folder, '/')) {
+        return $default;
+    }
+    $folder = trim($folder, '/');
+
+    if ($folder === '' || str_contains($folder, "\0")) {
+        return $default;
+    }
+    // Reject absolute paths and Windows drive prefixes.
+    if (preg_match('/^[A-Za-z]:/', $folder)) {
+        return $default;
+    }
+    // Reject empty, current, and parent segments.
+    foreach (explode('/', $folder) as $segment) {
+        if ($segment === '' || $segment === '.' || $segment === '..') {
+            return $default;
+        }
+    }
+    // Keep a conservative character set for a relative folder name.
+    if (!preg_match('/^[A-Za-z0-9 ._\/-]+$/', $folder)) {
+        return $default;
+    }
+    return $folder;
 }
 
 /**
@@ -874,6 +1017,8 @@ function login(?string $clientIp = null)
 {
     if (isset($_POST['email']) && isset($_POST['password']) && check_token($_POST['csrf_token'], 'edit')) {
         if (check_credentials($_POST['email'], $_POST['password']) === true) {
+            // Prevent session fixation: issue a fresh session ID on login.
+            session_regenerate_id(true);
             $_SESSION['id'] = $_POST['email'];
             add_session($_POST['email'], 'id');
             reset_rate_limit($_POST['email'], $clientIp);

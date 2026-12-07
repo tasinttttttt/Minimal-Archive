@@ -118,15 +118,15 @@ if ($access_granted):
 ?>
     <?php
     $meta = textFileToArray(ROOT_FOLDER . DS . 'meta.txt');
-    $imagesdir = array_key_exists('imagesfolder', $meta) ? $meta['imagesfolder'] : null;
+    $imagesdir = array_key_exists('imagesfolder', $meta) ? sanitize_image_folder($meta['imagesfolder']) : null;
     $title = array_key_exists('title', $meta) ? $meta['title'] : '';
     $description = array_key_exists('description', $meta) ? $meta['description'] : '';
     $socialimage = array_key_exists('socialimage', $meta) && $meta['socialimage'] ? 'assets/images/' . $meta['socialimage'] : '';
     $favicon = array_key_exists('favicon', $meta) && $meta['favicon'] ? 'assets/images/' . $meta['favicon'] : '';
-    $note = array_key_exists('note', $meta) ? html_entity_decode($meta['note']) : '';
-    $bgcolor = array_key_exists('bgcolor', $meta) && $meta['bgcolor'] ? $meta['bgcolor'] : '#c0c0c0';
-    $textcolor = array_key_exists('textcolor', $meta) && $meta['textcolor'] ? $meta['textcolor'] : '#333';
-    $fontfamily = array_key_exists('fontfamily', $meta) && $meta['fontfamily'] ? $meta['fontfamily'] : '"Arcadia Textbook", "SF Mono", "Arcadia", "Zwizz", "Fira Code", "IBM Plex Mono", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Open Sans", "Helvetica Neue", sans-serif;';
+    $note = array_key_exists('note', $meta) ? sanitize_html(html_entity_decode($meta['note'], ENT_QUOTES | ENT_HTML5, 'UTF-8')) : '';
+    $bgcolor = array_key_exists('bgcolor', $meta) && $meta['bgcolor'] ? sanitize_hex_color($meta['bgcolor'], '#c0c0c0') : '#c0c0c0';
+    $textcolor = array_key_exists('textcolor', $meta) && $meta['textcolor'] ? sanitize_hex_color($meta['textcolor'], '#333') : '#333';
+    $fontfamily = array_key_exists('fontfamily', $meta) && $meta['fontfamily'] ? sanitize_font_family($meta['fontfamily']) : default_font_family();
     $sortorder = array_key_exists('sortorder', $meta) && in_array($meta['sortorder'], ['asc', 'desc']) ? $meta['sortorder'] : 'asc';
     $fonts = getFontsInFolder('assets/fonts');
 
