@@ -128,4 +128,20 @@ final class FunctionsTest extends TestCase
         $this->assertSame('images', sanitize_image_folder('C:evil'));
         $this->assertSame('images', sanitize_image_folder(''));
     }
+
+    public function testFirstFontFamily(): void
+    {
+        $this->assertSame('Arial', first_font_family('Arial, "Helvetica Neue", sans-serif'));
+        $this->assertSame('Fira Code', first_font_family('"Fira Code", monospace'));
+        $this->assertSame('', first_font_family(''));
+    }
+
+    public function testGetFontStyleIsValidCss(): void
+    {
+        $css = getFontStyle(['name' => 'Fira Code', 'path' => '/assets/fonts/f.woff2', 'type' => 'woff2']);
+        $this->assertSame(
+            "@font-face { font-family: 'Fira Code'; src: url('/assets/fonts/f.woff2') format('woff2'); }",
+            $css
+        );
+    }
 }

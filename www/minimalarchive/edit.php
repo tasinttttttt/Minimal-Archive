@@ -29,31 +29,28 @@ if (isset($_POST['email'])) {
 
 $error = "";
 $access_granted = false;
-if (isset($_SESSION['id'])) {
-    if (validate_session($_SESSION['id'], 'id')) {
-        $access_granted = true;
-    } else {
+if (isset($_SESSION['id']) && validate_session($_SESSION['id'], 'id')) {
+    $access_granted = true;
+} else {
+    if (isset($_SESSION['id'])) {
+        // Stale session: clear it so the login form starts clean.
         invalidate_sessions();
         session_start();
-        try {
-            if (login($clientIp) === true) {
-                $access_granted = true;
-            }
-        } catch (\Exception $e) {
-            $access_granted = false;
-            $error = $rate_limit_error ?? translate('bad_credentials');
-        }
     }
-}
-
-if (!$access_granted) {
-    try {
-        if (login($clientIp) === true) {
-            $access_granted = true;
+    if (isset($_POST['email'], $_POST['password'])) {
+        if ($rate_limit_error) {
+            $error = $rate_limit_error;
+        } else {
+            try {
+                if (login($clientIp) === true) {
+                    $access_granted = true;
+                } else {
+                    $error = translate('bad_credentials');
+                }
+            } catch (\Exception $e) {
+                $error = translate('bad_credentials');
+            }
         }
-    } catch (\Exception $e) {
-        $access_granted = false;
-        $error = translate('bad_credentials');
     }
 }
 unset($_POST);

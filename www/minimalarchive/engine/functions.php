@@ -179,7 +179,7 @@ function getFontsStylesheet(array $fonts)
 function getFontStyle(?array $font = null)
 {
     if ($font && is_array($font)) {
-        return "@font-face { font-family: '" . $font['name'] . "'; src: url('" . $font['path'] . "') format('" . $font['type'] . "')\n" . strtolower($font['name']) . "{font-family: '" . $font['name'] . "'\n";
+        return "@font-face { font-family: '" . $font['name'] . "'; src: url('" . $font['path'] . "') format('" . $font['type'] . "'); }";
     }
     return '';
 }
@@ -380,7 +380,9 @@ function array_to_file(array $data, $file = DEFAULT_METAFILE)
         ftruncate($fp, 0);
         rewind($fp);
         foreach ($data as $key => $value) {
-            fwrite($fp, (string) $key . ": " . (string) $value . "\n");
+            $safeKey = str_replace(["\r", "\n"], ' ', (string) $key);
+            $safeValue = str_replace(["\r", "\n"], ' ', (string) $value);
+            fwrite($fp, $safeKey . ": " . $safeValue . "\n");
         }
         flock($fp, LOCK_UN);
         fclose($fp);
@@ -685,6 +687,19 @@ function default_font_family(): string
 }
 
 /**
+ * Return the first family from a CSS font stack, or an empty string.
+ */
+function first_font_family(?string $family): string
+{
+    $family = trim((string) $family);
+    if ($family === '') {
+        return '';
+    }
+    $parts = explode(',', $family);
+    return trim($parts[0], " \t\n\r\0\x0B\"'");
+}
+
+/**
  * Sanitize a hex color, falling back when the value is not a valid color.
  */
 function sanitize_hex_color(?string $color, string $fallback = '#c0c0c0'): string
@@ -977,21 +992,25 @@ function loadTranslation(?string $language = 'en'): array
  */
 function url(?string $path = ''): string
 {
-    // server protocol
-    $protocol = !isset($_SERVER['HTTPS']) ? 'http' : 'https';
+    // server protocol (respect reverse proxies)
+    $protocol = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
+        ? 'https'
+        : 'http';
 
-    // domain name
-    $domain = $_SERVER['SERVER_NAME'] ?? 'localhost';
+    // host, including a non-default port when present
+    $host = $_SERVER['HTTP_HOST'] ?? '';
+    if (!$host) {
+        $domain = $_SERVER['SERVER_NAME'] ?? 'localhost';
+        $port = (int) ($_SERVER['SERVER_PORT'] ?? 80);
+        $defaultPort = $protocol === 'https' ? 443 : 80;
+        $host = $domain . ($port === $defaultPort ? '' : ':' . $port);
+    }
 
-    // server port
-    $port = $_SERVER['SERVER_PORT'] ?? 80;
-    $disp_port = ($protocol == 'http' && $port == 80 || $protocol == 'https' && $port == 443) ? '' : ":$port";
-
-    $host = "$protocol://$domain$disp_port";
-    $root = !ROOT_URL ? '' : DS . ROOT_URL;
+    $root = ROOT_URL !== '' ? '/' . trim(ROOT_URL, '/') : '';
     $path = ($path && $path[0] !== '/' ? '/' : '') . ($path ? htmlspecialchars($path) : '');
     // put em all together to get the complete base URL
-    return "$host$root$path";
+    return "$protocol://$host$root$path";
 }
 
 /**

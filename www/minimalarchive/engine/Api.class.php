@@ -3,6 +3,17 @@
 class Api
 {
     private const ERROR_NO_IMAGE_FOLDER = 'no_image_folder';
+    private const ALLOWED_META_KEYS = [
+        'title',
+        'description',
+        'note',
+        'bgcolor',
+        'textcolor',
+        'fontfamily',
+        'sortorder',
+        'favicon',
+        'socialimage',
+    ];
 
     public function __construct(
         private string $imageFolder = DEFAULT_IMAGEFOLDER,
@@ -54,28 +65,36 @@ class Api
             $meta = textFileToArray($this->metaFile);
             $result = [];
             foreach ($data as $key => $value) {
-                if ($key !== 'images' && !is_array($value)) {
-                    $sanitizedValue = match ($key) {
-                        'note' => sanitize_html(trim((string) $value)),
-                        'title', 'description' => trim(strip_tags((string) $value)),
-                        'bgcolor' => sanitize_hex_color($value, '#c0c0c0'),
-                        'textcolor' => sanitize_hex_color($value, '#333'),
-                        'fontfamily' => sanitize_font_family($value),
-                        default => trim((string) $value),
-                    };
-                    if (array_key_exists($key, $meta)) {
-                        $meta[$key] = $sanitizedValue;
-                        $result[$key] = $meta[$key];
-                    } else {
-                        $meta[$key] = $sanitizedValue;
-                        $result[$key] = $meta[$key];
-                    }
+                if ($key === 'images' || is_array($value) || !in_array($key, self::ALLOWED_META_KEYS, true)) {
+                    continue;
+                }
+                $sanitizedValue = match ($key) {
+                    'note' => sanitize_html(trim((string) $value)),
+                    'title', 'description' => trim(strip_tags((string) $value)),
+                    'bgcolor' => sanitize_hex_color($value, '#c0c0c0'),
+                    'textcolor' => sanitize_hex_color($value, '#333'),
+                    'fontfamily' => sanitize_font_family($value),
+                    'sortorder' => in_array($value, ['asc', 'desc'], true) ? $value : 'asc',
+                    default => trim((string) $value),
+                };
+                if (array_key_exists($key, $meta)) {
+                    $meta[$key] = $sanitizedValue;
+                    $result[$key] = $meta[$key];
+                } else {
+                    $meta[$key] = $sanitizedValue;
+                    $result[$key] = $meta[$key];
                 }
             }
             array_to_file($meta);
             if (array_key_exists('images', $data)) {
-                $result['images'] = $this->delete_all_files_except($data['images']);
-                $result['images'] = $this->update_filenames($data['images']);
+                $images = is_array($data['images']) ? $data['images'] : [];
+                if (count($images) > 0) {
+                    $result['images'] = $this->delete_all_files_except($images);
+                    $result['images'] = $this->update_filenames($images);
+                } else {
+                    // Never mass-delete the whole archive from an empty list.
+                    $result['images'] = [];
+                }
             }
             json_response('ok', 200, $result);
         } catch (\Exception $e) {
@@ -96,14 +115,21 @@ class Api
                 throw new \Exception(self::ERROR_NO_IMAGE_FOLDER, 1);
             }
             $images = getImagesInFolder($this->imageFolder);
+            $requested = [];
+            foreach ($data as $item) {
+                if (is_array($item) && array_key_exists('filename', $item)) {
+                    $requested[] = (string) $item['filename'];
+                }
+            }
             $result = [];
             foreach ($images as $image) {
-                if (!array_key_exists_in_array_of_arrays($image, 'filename', $data)) {
-                    @unlink($this->imageFolder . DS . $image);
+                $rawImage = htmlspecialchars_decode($image, ENT_QUOTES);
+                if (!in_array($rawImage, $requested, true)) {
+                    @unlink($this->imageFolder . DS . $rawImage);
                 } else {
                     $result[] = [
-                        'src' => url(str_replace(ROOT_FOLDER, '', $this->imageFolder) . DS . $image),
-                        'filename' => $image
+                        'src' => url(str_replace(ROOT_FOLDER, '', $this->imageFolder) . DS . $rawImage),
+                        'filename' => htmlspecialchars($rawImage, ENT_QUOTES, 'UTF-8')
                     ];
                 }
             }
@@ -127,10 +153,14 @@ class Api
                 throw new \Exception(self::ERROR_NO_IMAGE_FOLDER, 1);
             }
             $existingImages = getImagesInFolder($this->imageFolder);
+            $rawExistingImages = array_map(
+                static fn (string $name): string => htmlspecialchars_decode($name, ENT_QUOTES),
+                $existingImages
+            );
             $result = array();
             foreach ($images as $image) {
                 if (array_key_exists('filename', $image) && array_key_exists('newfilename', $image)) {
-                    if (in_array($image['filename'], $existingImages)) {
+                    if (in_array($image['filename'], $rawExistingImages, true)) {
                         $filename = update_filename($this->imageFolder . DS . $image['filename'], $image['newfilename']);
                         $result[] = array(
                             'src' => url(str_replace(ROOT_FOLDER, '', $this->imageFolder) . DS . pathinfo($filename, PATHINFO_FILENAME) . '.' . pathinfo($filename, PATHINFO_EXTENSION)),

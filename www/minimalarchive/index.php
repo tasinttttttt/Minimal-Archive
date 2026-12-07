@@ -41,7 +41,7 @@ try {
     <link rel="icon" type="image/png" href="<?= url($favicon) ?>" />
     <link rel="stylesheet" href="<?= url('assets/css/index.css') ?>" type="text/css" media="screen" />
     <?php
-    if ($font = getFontByName($fontfamily)) {
+    if ($font = getFontByName(first_font_family($fontfamily))) {
         echo "<style>" . getFontStyle($font) . "</style>";
     }
     ?>
