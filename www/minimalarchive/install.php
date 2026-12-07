@@ -47,6 +47,7 @@ if (!has_meta()) {
     clean_installation();
 }
 ?>
+<!DOCTYPE html>
 <html>
 
 <head>

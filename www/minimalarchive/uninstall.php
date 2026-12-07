@@ -32,6 +32,7 @@ if (isset($_POST['email']) && isset($_POST['password']) && check_token($_POST['c
     }
 }
 ?>
+<!DOCTYPE html>
 <html>
     <head>
         <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />

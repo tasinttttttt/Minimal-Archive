@@ -57,6 +57,7 @@ unset($_POST);
 ?>
 
 <?php if (false === $access_granted): ?>
+    <!DOCTYPE html>
     <html>
 
     <head>
@@ -143,7 +144,9 @@ if ($access_granted):
         <meta name="color-scheme" content="light only">
         <meta name="robots" content="noindex, nofollow">
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+        <?php if ($favicon): ?>
         <link rel="icon" type="image/png" href="<?= url($favicon) ?>" />
+        <?php endif; ?>
         <link rel="stylesheet" href="<?= url('assets/css/edit.css') ?>" type="text/css" media="screen" />
         <?php
         if ($fonts && count($fonts)) {

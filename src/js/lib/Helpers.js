@@ -119,14 +119,19 @@ export class Fetch {
       });
     }
 
+    // Merge defaults with any caller headers, and let the browser set the
+    // multipart Content-Type (including its boundary) for FormData bodies.
+    const requestHeaders = { ...headers };
+    if (typeof FormData !== "undefined" && request instanceof FormData) {
+      delete requestHeaders["Content-Type"];
+    }
+
     return new Promise((resolve, reject) => {
       fetch(url, {
         method: "POST",
         body: request,
         credentials: credentials,
-        headers: {
-          headers,
-        },
+        headers: requestHeaders,
       })
         .then(processResponse)
         .then((response) => {

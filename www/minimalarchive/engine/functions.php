@@ -376,18 +376,35 @@ function array_to_file(array $data, $file = DEFAULT_METAFILE)
         throw new Exception("lock_failed", 1);
     }
 
+    $tmp = $filename . '.tmp' . bin2hex(random_bytes(4));
+    $tfp = fopen($tmp, 'w');
+    if (!$tfp) {
+        flock($fp, LOCK_UN);
+        fclose($fp);
+        throw new Exception("write_failed", 1);
+    }
+
     try {
-        ftruncate($fp, 0);
-        rewind($fp);
         foreach ($data as $key => $value) {
             $safeKey = str_replace(["\r", "\n"], ' ', (string) $key);
             $safeValue = str_replace(["\r", "\n"], ' ', (string) $value);
-            fwrite($fp, $safeKey . ": " . $safeValue . "\n");
+            if (fwrite($tfp, $safeKey . ": " . $safeValue . "\n") === false) {
+                throw new Exception("write_failed", 1);
+            }
+        }
+        fflush($tfp);
+        fclose($tfp);
+        if (!rename($tmp, $filename)) {
+            throw new Exception("write_failed", 1);
         }
         flock($fp, LOCK_UN);
         fclose($fp);
         return true;
     } catch (Exception $e) {
+        if (is_resource($tfp)) {
+            fclose($tfp);
+        }
+        @unlink($tmp);
         flock($fp, LOCK_UN);
         fclose($fp);
         throw new Exception($e->getMessage(), $e->getCode());
@@ -439,7 +456,7 @@ function check_password($password)
         throw new Exception("password_short.", 1);
     }
 
-    if (!preg_match('/^(?=.*[a-z])(?=.*[A-Z])(?=.*[^a-zA-Z0-9]).{8,}$/', $password)) {
+    if (!preg_match('/^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^a-zA-Z0-9]).{8,}$/', $password)) {
         throw new Exception("password_bad", 1);
     }
 

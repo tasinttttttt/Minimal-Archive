@@ -21,6 +21,19 @@ class Api
     ) {}
 
     /**
+     * Read meta as raw stored values. textFileToArray escapes for output;
+     * saving must not write those entities back or they accumulate.
+     */
+    private function readRawMeta(): array
+    {
+        $meta = textFileToArray($this->metaFile);
+        foreach ($meta as $key => $value) {
+            $meta[$key] = htmlspecialchars_decode($value, ENT_QUOTES);
+        }
+        return $meta;
+    }
+
+    /**
      * Upload operation handle
      */
     public function upload(array $files = []): void
@@ -62,7 +75,7 @@ class Api
             return;
         }
         try {
-            $meta = textFileToArray($this->metaFile);
+            $meta = $this->readRawMeta();
             $result = [];
             foreach ($data as $key => $value) {
                 if ($key === 'images' || is_array($value) || !in_array($key, self::ALLOWED_META_KEYS, true)) {
