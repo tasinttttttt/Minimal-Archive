@@ -54,7 +54,7 @@ class Editor {
     const defaults = {
       dropAreaSelector: "#drop-area",
       fileInputSelector: "#file-input",
-      buttonPreviewSelector: ".editbutton.preview",
+      buttonPreviewSelector: ".dock-action--exit",
       gallery: new Gallery({
         gallerySelector: ".Gallery",
         imageSelector: ".Image",

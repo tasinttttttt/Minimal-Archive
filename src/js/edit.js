@@ -12,16 +12,89 @@ const getCsrfToken = (domNode) => {
   }
 }
 
+/**
+ * Enables mouse/pen drag-to-scroll on a horizontally scrollable element.
+ * Touch scrolling is left to the browser for native momentum.
+ * @param {Element} scroller
+ */
+const enableDragScroll = (scroller) => {
+  if (!scroller) return
+
+  let pointerId = null
+  let startX = 0
+  let startScroll = 0
+  let moved = false
+  let suppressClick = false
+
+  const stop = () => {
+    scroller.classList.remove('is-dragging')
+    pointerId = null
+    moved = false
+  }
+
+  scroller.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch') return
+    if (event.button !== 0) return
+    pointerId = event.pointerId
+    startX = event.clientX
+    startScroll = scroller.scrollLeft
+    moved = false
+    suppressClick = false
+  })
+
+  scroller.addEventListener('pointermove', (event) => {
+    if (pointerId === null || event.pointerId !== pointerId) return
+    const delta = event.clientX - startX
+    if (!moved && Math.abs(delta) > 4) {
+      moved = true
+      scroller.classList.add('is-dragging')
+      scroller.setPointerCapture?.(pointerId)
+    }
+    if (!moved) return
+    event.preventDefault()
+    scroller.scrollLeft = startScroll - delta
+  })
+
+  const end = (event) => {
+    if (pointerId === null) return
+    if (event && event.pointerId !== pointerId) return
+    if (moved) {
+      // Swallow the click that follows a drag so tools do not activate.
+      suppressClick = true
+      setTimeout(() => {
+        suppressClick = false
+      }, 0)
+    }
+    stop()
+  }
+
+  scroller.addEventListener('pointerup', end)
+  scroller.addEventListener('pointercancel', end)
+  scroller.addEventListener('pointerleave', end)
+  scroller.addEventListener('click', (event) => {
+    if (suppressClick) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+  }, true)
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   ; (() => new Loader())()
   const editor = new Editor({
     bgColor: bg_color.value,
     textColor: text_color.value,
-    onUpdate: (newState, oldState) => {
+    onUpdate: (newState) => {
       bg_color.value = newState.bgcolor
-      bg_color.nextSibling.innerHTML = newState.bgcolor
       text_color.value = newState.textcolor
-      text_color.nextSibling.innerHTML = newState.textcolor
+    }
+  })
+
+  // Undo: restore the last saved state.
+  editor.addButton({
+    domNode: cancelbtn,
+    callback: () => {
+      editor.actionCancel()
     }
   })
 
@@ -34,16 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
     csrf_token: getCsrfToken(savebtn)
   })
 
-  // Cancel button
-  editor.addButton({
-    domNode: cancelbtn,
-    callback: () => {
-      window.location.reload()
-    },
-    csrf_token: getCsrfToken(cancelbtn)
-  })
-
-  // Preview button
+  // Exit button
   editor.addButton({
     domNode: previewbtn,
     callback: () => { window.location = baseUrl() },
@@ -56,7 +120,6 @@ document.addEventListener('DOMContentLoaded', () => {
     type: 'input',
     callback: (e) => {
       editor.bgColor = e.target.value
-      e.target.nextSibling.innerHTML = editor.bgColor
     }
   })
 
@@ -66,7 +129,6 @@ document.addEventListener('DOMContentLoaded', () => {
     type: 'input',
     callback: (e) => {
       editor.textColor = e.target.value
-      e.target.nextSibling.innerHTML = editor.textColor
     }
   })
 
@@ -78,4 +140,7 @@ document.addEventListener('DOMContentLoaded', () => {
       editor.fontFamily = e.target.value
     }
   })
+
+  // Horizontal drag-scroll for the tool row.
+  enableDragScroll(document.querySelector('.editor-dock__scroller'))
 })

@@ -46,7 +46,9 @@ class Image {
 
     this.resetStatus = () => this._setStatus(false);
     this.toggleStatus = () => this._setStatus(!this._status);
-    this.handleClick = () => {
+    this.handleClick = (event) => {
+      // Let users select the caption text instead of advancing the gallery.
+      if (event?.target?.closest?.(".Image__caption")) return;
       if (this._status === true) {
         this.nextImage();
       } else {

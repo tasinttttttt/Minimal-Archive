@@ -186,17 +186,17 @@ if ($access_granted):
                     <p>
                     <ul>
                         <li>
-                            <div class="icon">📝</div>
+                            <div class="icon">✎</div>
                             <div><?= translate('welcome_edit_notice') ?>
                                 <div>
                         </li>
                         <li>
-                            <div class="icon">🖼</div>
+                            <div class="icon">▣</div>
                             <div><?= translate('welcome_add_image_notice') ?>
                                 <div>
                         </li>
                         <li>
-                            <div class="icon">🔁</div>
+                            <div class="icon">⇄</div>
                             <div><?= translate('welcome_reorder_notice') ?>
                                 <div>
                         </li>
@@ -207,136 +207,77 @@ if ($access_granted):
                 </div>
             </aside>
 
-            <input type="checkbox" class="controls__toggle" id="toggle" />
-            <label for="toggle">
-                <div class="controls__mobile-toggle">
-                    <div class="pure-button controls__mobile-toggle--open">⚙️ <?= translate('controls_open') ?></div>
-                    <div class="pure-button controls__mobile-toggle--close">⚙️ <?= translate('controls_close') ?></div>
+            <div class="edit-mode-pill"><?= translate('edit_mode') ?></div>
+
+            <div class="editor-dock">
+                <div class="editor-dock__actions">
+                    <button id="cancelbtn" class="dock-action dock-action--undo" type="button">
+                        <span class="dock-action__icon" aria-hidden="true">↺</span>
+                        <span class="dock-action__label"><?= translate('undo') ?></span>
+                    </button>
+                    <button id="savebtn" class="dock-action dock-action--save" type="button">
+                        <input type="hidden" name="csrf_token" value="<?= get_token('save') ?>" />
+                        <span class="dock-action__icon" aria-hidden="true">✓</span>
+                        <span class="dock-action__label"><?= translate('save') ?></span>
+                    </button>
+                    <button id="previewbtn" class="dock-action dock-action--exit" type="button">
+                        <span class="dock-action__icon" aria-hidden="true">→</span>
+                        <span class="dock-action__label"><?= translate('exit') ?></span>
+                    </button>
                 </div>
-            </label>
-            <aside class="controls">
-                <div class="controls__title"><?= translate('editor_title') ?></div>
-                <!-- Buttons -->
-                <div class="controls__buttons">
-                    <div class="editbutton upload">
-                        <div class="editbutton__icon">
-                            <span class="icon">⏫</span>
-                        </div>
-                        <div class="editbutton__content">
+
+                <div class="editor-dock__scroller">
+                    <div class="editor-dock__tools">
+                        <div class="dock-tool dock-tool--upload">
                             <input type="hidden" name="csrf_token" value="<?= get_token('upload') ?>" />
-                            <div class="editbutton__label">
-                                <span><?= translate('add_images') ?></span>
-                            </div>
+                            <label class="dock-tool__head" for="file-input">
+                                <span class="dock-tool__icon" aria-hidden="true">＋</span>
+                            </label>
+                            <span class="dock-tool__control dock-tool__label"><?= translate('add_images') ?></span>
                             <input id="file-input" type="file" name="image_upload" multiple accept='image/*' />
                         </div>
-                    </div>
 
-                    <div class="editbutton bgcolor">
-                        <div class="editbutton__icon">
-                            <span class="icon">🌄</span>
+                        <div class="dock-tool dock-tool--color">
+                            <label class="dock-tool__head" for="bg_color">
+                                <input type="color" id="bg_color" name="bg_color" value="<?= $bgcolor ?>">
+                            </label>
+                            <span class="dock-tool__control dock-tool__label"><?= translate('background_color') ?></span>
                         </div>
-                        <div class="editbutton__content">
-                            <div class="editbutton__label">
-                                <span><?= translate('background_color') ?></span>
-                            </div>
-                            <div class="editbutton__submenu">
-                                <input type="color" id="bg_color" name="bg_color" value="<?= $bgcolor ?>"><label
-                                    for="bg_color"><?= $bgcolor ?></label>
-                            </div>
-                        </div>
-                    </div>
 
-                    <div class="editbutton text">
-                        <div class="editbutton__icon">
-                            <span class="icon">🔤</span>
+                        <div class="dock-tool dock-tool--color">
+                            <label class="dock-tool__head" for="text_color">
+                                <input type="color" id="text_color" name="text_color" value="<?= $textcolor ?>">
+                            </label>
+                            <span class="dock-tool__control dock-tool__label"><?= translate('text_color') ?></span>
                         </div>
-                        <div class="editbutton__content">
-                            <div class="editbutton__label">
-                                <span><?= translate('font_family') ?></span>
-                            </div>
-                            <div class="editbutton__submenu">
-                                <div>
-                                    <input type="color" id="text_color" name="text_color" value="<?= $textcolor ?>"><label
-                                        for="text_color"><?= $textcolor ?></label>
-                                </div>
-                                <div>
-                                    <select name="font_family" id="font_family">
-                                        <?php
-                                        $i = -1;
-                                        while (++$i < count($fonts)) {
-                                            $selected = $fontfamily == $fonts[$i]['name'];
-                                            echo "<option value='" . $fonts[$i]['name'] . "' " . ($selected ? "selected='selected'" : '') . ">" . $fonts[$i]['name'] . "</option>";
-                                        } ?>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
 
-                    <div class="editbutton sort">
-                        <div class="editbutton__icon">
-                            <span class="icon">🔃</span>
+                        <div class="dock-tool dock-tool--font">
+                            <label class="dock-tool__head" for="font_family">
+                                <select name="font_family" id="font_family">
+                                    <?php
+                                    $i = -1;
+                                    while (++$i < count($fonts)) {
+                                        $selected = $fontfamily == $fonts[$i]['name'];
+                                        echo "<option value='" . $fonts[$i]['name'] . "' " . ($selected ? "selected='selected'" : '') . ">" . $fonts[$i]['name'] . "</option>";
+                                    } ?>
+                                </select>
+                            </label>
+                            <span class="dock-tool__control dock-tool__label"><?= translate('font_family') ?></span>
                         </div>
-                        <div class="editbutton__content">
-                            <div class="editbutton__label">
-                                <span><?= translate('sort_order') ?></span>
-                            </div>
-                            <div class="editbutton__submenu">
-                                <div>
-                                    <select name="sort_order" id="sort_order">
-                                        <option value="asc" <?= $sortorder === 'asc' ? "selected='selected'" : '' ?>><?= translate('sort_ascending') ?></option>
-                                        <option value="desc" <?= $sortorder === 'desc' ? "selected='selected'" : '' ?>><?= translate('sort_descending') ?></option>
-                                        <option value="custom" <?= $sortorder === 'custom' ? "selected='selected'" : '' ?>><?= translate('sort_custom') ?></option>
-                                    </select>
-                                </div>
-                            </div>
+
+                        <div class="dock-tool dock-tool--sort">
+                            <label class="dock-tool__head" for="sort_order">
+                                <select name="sort_order" id="sort_order">
+                                    <option value="asc" <?= $sortorder === 'asc' ? "selected='selected'" : '' ?>><?= translate('sort_ascending') ?></option>
+                                    <option value="desc" <?= $sortorder === 'desc' ? "selected='selected'" : '' ?>><?= translate('sort_descending') ?></option>
+                                    <option value="custom" <?= $sortorder === 'custom' ? "selected='selected'" : '' ?>><?= translate('sort_custom') ?></option>
+                                </select>
+                            </label>
+                            <span class="dock-tool__control dock-tool__label"><?= translate('sort_order') ?></span>
                         </div>
                     </div>
                 </div>
-                <!-- /Buttons -->
-
-                <div class="controls__footer">
-                    <div class="controls__footer__note">
-                        <span><?= translate('tip') ?>: </span><?= translate('instructions_add_pic') ?>
-                    </div>
-                    <div class="controls__footer__buttons">
-                        <button id="savebtn" class="editbutton save">
-                            <div class="editbutton__icon">
-                                <span class="icon">✍️</span>
-                            </div>
-                            <div class="editbutton__content">
-                                <input type="hidden" name="csrf_token" value="<?= get_token('save') ?>" />
-                                <div class="editbutton__label">
-                                    <span><?= translate('save') ?></span>
-                                </div>
-                            </div>
-
-                        </button>
-
-                        <button id="cancelbtn" class="editbutton cancel">
-                            <div class="editbutton__icon">
-                                <span class="icon">🙅</span>
-                            </div>
-                            <div class="editbutton__content">
-                                <div class="editbutton__label">
-                                    <span><?= translate('cancel') ?></span>
-                                </div>
-                            </div>
-                        </button>
-
-                        <button id="previewbtn" class="editbutton preview">
-                            <div class="editbutton__icon">
-                                <span class="icon">🏃</span>
-                            </div>
-                            <div class="editbutton__content">
-                                <div class="editbutton__label">
-                                    <span><?= translate('exit') ?></span>
-                                </div>
-                            </div>
-                        </button>
-                    </div>
-                </div>
-            </aside>
+            </div>
             <main>
 
                 <header>

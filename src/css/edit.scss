@@ -15,18 +15,14 @@
 
 body {
   background: pink;
-  padding-left: variables.$sidebarWidth;
   min-height: 100%;
-  transition: padding-left 0.2s ease-in-out;
-  @media screen and (max-width: variables.$mobileBreakPoint) {
-    padding-left: 0;
-  }
 }
 
 main {
   position: relative;
   height: 100%;
   padding-left: 20px;
+  padding-bottom: 180px;
   @media screen and (max-width: variables.$mobileBreakPoint) {
     padding-left: 0;
   }
@@ -69,9 +65,9 @@ main {
 #drop-area {
   position: fixed;
   top: 0;
-  left: variables.$sidebarWidth;
+  left: 0;
   height: 100%;
-  width: calc(100% - #{variables.$sidebarWidth});
+  width: 100%;
   z-index: -1;
   opacity: 0;
   background: rgb(51, 51, 51);
@@ -108,14 +104,12 @@ main {
   font-family: variables.$defaultFont;
 }
 
-.editbutton.sort {
-  select {
-    width: 100%;
-    padding: 8px;
-    margin-top: 8px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    font-family: variables.$defaultFont;
+/* Keep toasts clear of the fixed bottom dock */
+.Toast__container {
+  bottom: 175px;
+
+  @media screen and (max-width: variables.$mobileBreakPoint) {
+    bottom: 165px;
   }
 }
 

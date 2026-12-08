@@ -111,6 +111,11 @@
     max-height: auto;
     max-width: auto;
   }
+  .Image__caption {
+    cursor: text;
+    -webkit-user-select: text;
+    user-select: text;
+  }
 }
 
 .Image--markedfordeletion {
