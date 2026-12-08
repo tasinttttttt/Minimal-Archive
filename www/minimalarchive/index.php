@@ -36,12 +36,12 @@ try {
     <meta property="og:title" content="<?= $title ?>">
     <meta property="og:description" content="<?= $description ?>">
     <?php if ($socialimage): ?>
-    <meta property="og:image" content="<?= url($socialimage) ?>">
+        <meta property="og:image" content="<?= url($socialimage) ?>">
     <?php endif; ?>
     <meta property="og:url" content="<?= url() ?>">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <?php if ($favicon): ?>
-    <link rel="icon" type="image/png" href="<?= url($favicon) ?>" />
+        <link rel="icon" type="image/png" href="<?= url($favicon) ?>" />
     <?php endif; ?>
     <link rel="stylesheet" href="<?= url('assets/css/index.css') ?>" type="text/css" media="screen" />
     <?php
@@ -72,22 +72,27 @@ try {
         <main>
             <section class="Gallery">
                 <?php
-                foreach ($images as $image) {
-                    $rawImage = htmlspecialchars_decode($image, ENT_QUOTES);
-                    $safeImage = htmlspecialchars($rawImage, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-                    $thumbnail = image_thumbnail_url($imagesdir, $rawImage, 800);
-                    $srcset = image_preview_srcset($imagesdir, $rawImage);
-                    $fullImage = image_full_url($imagesdir, $rawImage);
-                    $output = "<div class='Image'>";
-                    $output .= "<div class='Image__container'>";
-                    $output .= "<img class='lazy miniarch' src='" . url('assets/css/loading.gif') . "' data-src='" . $thumbnail . "'"
-                        . ($srcset ? " data-srcset='" . $srcset . "' data-sizes='(min-width: 1280px) 10vw, (min-width: 720px) 20vw, 100vw'" : '')
-                        . " data-full='" . $fullImage . "' data-filename='" . $safeImage . "' title='" . $safeImage . "'/>";
-                    $output .= "</div>";
-                    $output .= "<div class='Image__caption'><span>" . htmlspecialchars(pathinfo($rawImage, PATHINFO_FILENAME), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</span></div>";
-                    $output .= "</div>";
-                    echo $output;
-                } ?>
+                if ($images && count($images) > 0) {
+                    foreach ($images as $image) {
+                        $rawImage = htmlspecialchars_decode($image, ENT_QUOTES);
+                        $safeImage = htmlspecialchars($rawImage, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                        $thumbnail = image_thumbnail_url($imagesdir, $rawImage, 800);
+                        $srcset = image_preview_srcset($imagesdir, $rawImage);
+                        $fullImage = image_full_url($imagesdir, $rawImage);
+                        $output = "<div class='Image'>";
+                        $output .= "<div class='Image__container'>";
+                        $output .= "<img class='lazy miniarch' src='" . url('assets/css/loading.gif') . "' data-src='" . $thumbnail . "'"
+                            . ($srcset ? " data-srcset='" . $srcset . "' data-sizes='(min-width: 1280px) 10vw, (min-width: 720px) 20vw, 100vw'" : '')
+                            . " data-full='" . $fullImage . "' data-filename='" . $safeImage . "' title='" . $safeImage . "'/>";
+                        $output .= "</div>";
+                        $output .= "<div class='Image__caption'><span>" . htmlspecialchars(pathinfo($rawImage, PATHINFO_FILENAME), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</span></div>";
+                        $output .= "</div>";
+                        echo $output;
+                    }
+                } else {
+                    echo "<div class='Image'><div class='Image__container'><span class='no-images'></span></div></div>";
+                }
+                ?>
             </section>
             <span id="breaker"></span>
         </main>
