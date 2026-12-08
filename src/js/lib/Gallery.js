@@ -12,6 +12,7 @@ import {
   htmlToElement,
   isDomNode,
   mergeSettings,
+  removeHtml,
   stripExtension,
 } from "./Helpers.js";
 
@@ -38,6 +39,7 @@ class Gallery {
     this.updateImage = this.updateImage.bind(this);
     this.next = this.next.bind(this);
     this.prev = this.prev.bind(this);
+    this._preloadFromEvent = this._preloadFromEvent.bind(this);
 
     this._active = false;
     this._current = null;
@@ -92,6 +94,10 @@ class Gallery {
     document.addEventListener(EVENT_IMAGE_UPDATE, this.updateImage);
     document.addEventListener(EVENT_NEXT_IMAGE, this.next);
     document.addEventListener("keyup", this.keyHandler);
+    this._gallery?.addEventListener("mouseover", this._preloadFromEvent);
+    this._gallery?.addEventListener("touchstart", this._preloadFromEvent, {
+      passive: true,
+    });
     this._activateImages();
   }
 
@@ -99,6 +105,8 @@ class Gallery {
     document.removeEventListener(EVENT_IMAGE_UPDATE, this.updateImage);
     document.removeEventListener(EVENT_NEXT_IMAGE, this.next);
     document.removeEventListener("keyup", this.keyHandler);
+    this._gallery?.removeEventListener("mouseover", this._preloadFromEvent);
+    this._gallery?.removeEventListener("touchstart", this._preloadFromEvent);
     this._deactivateImages();
   }
 
@@ -117,7 +125,7 @@ class Gallery {
   /**
    * Replaces the gallery contents from a plain data array.
    * @param {Array<{filename: string, src?: string, _dom?: Element}>} images
-   * @param {string} sortOrder "asc" | "desc"
+   * @param {string} sortOrder "asc" | "desc" | "custom"
    */
   setImages(images, sortOrder = "asc") {
     if (!images?.length) {
@@ -153,16 +161,18 @@ class Gallery {
       sensitivity: "base",
     });
 
-    snapshots
-      .sort((a, b) => {
+    if (sortOrder === "asc" || sortOrder === "desc") {
+      snapshots.sort((a, b) => {
         const cmp = collator.compare(a.filename ?? "", b.filename ?? "");
         return sortOrder === "desc" ? -cmp : cmp;
-      })
-      .forEach(({ src, filename, full }) => {
-        if (src && filename) {
-          this.addImage(this._buildImageDom(src, filename, full));
-        }
       });
+    }
+
+    snapshots.forEach(({ src, filename, full }) => {
+      if (src && filename) {
+        this.addImage(this._buildImageDom(src, filename, full));
+      }
+    });
 
     if (this._active) this._initActiveListeners();
   }
@@ -224,6 +234,7 @@ class Gallery {
       if (this._current.status !== true) {
         this._current.status = true;
       }
+      this._preloadNeighbors(this._current);
       this._current.dom.scrollIntoView({
         block: "center",
         inline: "center",
@@ -231,6 +242,52 @@ class Gallery {
     } else {
       window.scrollTo({ top: 0 });
     }
+  }
+
+  /**
+   * Loads a full-size image in the background so it is ready before it is shown.
+   */
+  _preloadImage(image) {
+    const img = image?.dom?.querySelector("img");
+    const full = img?.getAttribute("data-full");
+    if (!full) return;
+
+    this._preloaded ??= new Set();
+    if (this._preloaded.has(full)) return;
+    this._preloaded.add(full);
+
+    const preload = new window.Image();
+    preload.decoding = "async";
+    this._preloaders ??= [];
+    this._preloaders.push(preload);
+    preload.onload = preload.onerror = () => {
+      this._preloaders = this._preloaders.filter((item) => item !== preload);
+    };
+    preload.src = full;
+  }
+
+  /**
+   * Preloads the enlarged image and its neighbours for smooth navigation.
+   */
+  _preloadNeighbors(image) {
+    const index = this._images.indexOf(image);
+    if (index === -1) return;
+
+    const count = this._images.length;
+    this._preloadImage(image);
+    if (count > 1) this._preloadImage(this._images[(index + 1) % count]);
+    if (count > 2) {
+      this._preloadImage(this._images[(index - 1 + count) % count]);
+    }
+  }
+
+  /**
+   * Warms the full-size image when the pointer or a touch reaches it.
+   */
+  _preloadFromEvent(event) {
+    const dom = event.target?.closest?.(this._imageSelector);
+    if (!dom) return;
+    this._preloadImage(this._images.find((image) => image.dom === dom));
   }
 
   next() {
@@ -303,6 +360,10 @@ class Gallery {
   }
   set images(images) {
     this._images = images;
+  }
+
+  get dom() {
+    return this._gallery;
   }
 
   // ---------------------------------------------------------------------------

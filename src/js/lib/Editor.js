@@ -145,12 +145,22 @@ class Editor {
       );
     }
 
-    // Read CSRF token once at init, fail loudly if missing
-    this._csrfToken = this._readCsrfToken(this._dropArea);
-    if (!this._csrfToken) {
+    // Read both CSRF tokens once at init. Uploads and saves use separate
+    // form tokens, and sending the wrong one makes the API answer 401.
+    this._uploadCsrfToken = this._readCsrfToken(this._dropArea);
+    const saveButton = document.querySelector("#savebtn");
+    this._saveCsrfToken =
+      this._readCsrfToken(saveButton) || this._uploadCsrfToken;
+    if (!this._uploadCsrfToken) {
       this.onError(
         "init",
         "CSRF token not found in drop area — uploads will fail.",
+      );
+    }
+    if (!this._readCsrfToken(saveButton)) {
+      this.onError(
+        "init",
+        "CSRF token not found in save button — saves may fail.",
       );
     }
 
@@ -312,7 +322,10 @@ class Editor {
 
     // --- Fullscreen Drop Zone Listeners ---
     if (this._fullscreenDropZone) {
-      const dragEnterHandler = () => this._dropArea.classList.add("active");
+      const dragEnterHandler = () => {
+        if (this._internalDrag) return;
+        this._dropArea.classList.add("active");
+      };
       document.addEventListener("dragenter", dragEnterHandler, true);
       this._listeners.push({
         el: document,
@@ -339,7 +352,10 @@ class Editor {
 
     // --- Highlight/Unlight Listeners ---
     ["dragenter", "dragover"].forEach((eventName) => {
-      const fn = () => this.highlight();
+      const fn = () => {
+        if (this._internalDrag) return;
+        this.highlight();
+      };
       this._dropArea.addEventListener(eventName, fn, false);
       this._listeners.push({ el: this._dropArea, event: eventName, fn });
     });
@@ -392,6 +408,132 @@ class Editor {
 
     // --- Add Controls to Existing Images ---
     this._gallery.images.forEach((image) => this.addControlsToImage(image));
+
+    // --- Drag to Reorder ---
+    this.initDragReorder();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Drag-to-reorder
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Enables HTML5 drag reordering on the editor gallery. Order is persisted
+   * as JSON through the normal save endpoint; no database is involved.
+   */
+  initDragReorder() {
+    const galleryEl = this._gallery?.dom;
+    if (!galleryEl) return;
+
+    this._dragImage = null;
+    this._dragMoved = false;
+    this._internalDrag = false;
+    this._dragBlocked = false;
+
+    const pointerHandler = (event) => {
+      this._dragBlocked = Boolean(
+        event.target?.closest?.(
+          "[contenteditable],button,input,select,textarea,a",
+        ),
+      );
+    };
+    const dragStartHandler = (event) => this.handleImageDragStart(event);
+    const dragOverHandler = (event) => this.handleImageDragOver(event);
+    const dragEndHandler = () => this.handleImageDragEnd();
+    const dropHandler = (event) => {
+      if (!this._dragImage) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+
+    galleryEl.addEventListener("pointerdown", pointerHandler);
+    galleryEl.addEventListener("dragstart", dragStartHandler);
+    galleryEl.addEventListener("dragover", dragOverHandler);
+    galleryEl.addEventListener("drop", dropHandler);
+    galleryEl.addEventListener("dragend", dragEndHandler);
+
+    this._listeners.push(
+      { el: galleryEl, event: "pointerdown", fn: pointerHandler },
+      { el: galleryEl, event: "dragstart", fn: dragStartHandler },
+      { el: galleryEl, event: "dragover", fn: dragOverHandler },
+      { el: galleryEl, event: "drop", fn: dropHandler },
+      { el: galleryEl, event: "dragend", fn: dragEndHandler },
+    );
+  }
+
+  handleImageDragStart(event) {
+    const imageEl = event.target?.closest?.(".Image");
+    if (!imageEl || this._dragBlocked) {
+      event.preventDefault();
+      return;
+    }
+    this._dragImage = imageEl;
+    this._dragMoved = false;
+    this._internalDrag = true;
+    imageEl.classList.add("Image--dragging");
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", "");
+    }
+    event.stopPropagation();
+  }
+
+  handleImageDragOver(event) {
+    if (!this._dragImage) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = "move";
+    }
+
+    const galleryEl = this._gallery?.dom;
+    const target = event.target?.closest?.(".Image");
+    if (!galleryEl || !target || target === this._dragImage) return;
+
+    const rect = target.getBoundingClientRect();
+    const sameRow = event.clientY >= rect.top && event.clientY <= rect.bottom;
+    const before = sameRow
+      ? event.clientX < rect.left + rect.width / 2
+      : event.clientY < rect.top + rect.height / 2;
+    const reference = before ? target : target.nextElementSibling;
+    if (reference === this._dragImage) return;
+
+    galleryEl.insertBefore(this._dragImage, reference);
+    this._dragMoved = true;
+  }
+
+  handleImageDragEnd() {
+    const moved = this._dragMoved;
+    if (this._dragImage) {
+      this._dragImage.classList.remove("Image--dragging");
+    }
+    this._dragImage = null;
+    this._dragMoved = false;
+    this._internalDrag = false;
+    this._dragBlocked = false;
+    if (!moved) return;
+
+    this.syncImageOrder();
+    this.actionSave();
+  }
+
+  /**
+   * Copies DOM order back into the gallery and marks the sort mode custom.
+   */
+  syncImageOrder() {
+    const galleryEl = this._gallery?.dom;
+    if (!galleryEl) return;
+
+    const byDom = new Map(this._gallery.images.map((image) => [image.dom, image]));
+    const ordered = [...galleryEl.querySelectorAll(".Image")]
+      .map((dom) => byDom.get(dom))
+      .filter(Boolean);
+    if (!ordered.length) return;
+
+    this._gallery.images = ordered;
+    const sortOrderEl = document.querySelector(SELECTOR_SORT_ORDER);
+    if (sortOrderEl) sortOrderEl.value = "custom";
+    if (this._state) this._state.sortorder = "custom";
   }
 
   // ---------------------------------------------------------------------------
@@ -404,6 +546,11 @@ class Editor {
    * @param {Image} image
    */
   addControlsToImage(image) {
+    // Editor-only: make the thumbnail draggable for reordering. The caption
+    // stays non-draggable so its contenteditable text can still be selected.
+    const container = image.dom.querySelector(".Image__container");
+    if (container) container.setAttribute("draggable", "true");
+
     const oldControls = image.dom.querySelector(".Image__controls");
     if (oldControls) oldControls.remove();
 
@@ -526,6 +673,7 @@ class Editor {
   // ---------------------------------------------------------------------------
 
   handleDrop(e) {
+    if (this._internalDrag) return;
     const files = [...e.dataTransfer.files].filter((f) =>
       f.type.match(/image.*/),
     );
@@ -586,7 +734,7 @@ class Editor {
           })
           .catch((err) => {
             this.onError("upload", err);
-            Toast.show(`"${err}"`, "error");
+            Toast.show(this._formatError(err), "error");
           })
           .finally(() => {
             this._activeUploads--;
@@ -641,22 +789,43 @@ class Editor {
     this._isSaving = true;
     const saveToast = Toast.show("Saving…", "info", 0);
 
-    this._uploadData(data)
+    Promise.resolve()
+      .then(() => this._uploadData(data))
       .then((res) => {
         this.actionUpdate(res.data);
         this.onUpdate(res.data, this._backup);
         this._backup = this._cloneState(this._collectCurrentState());
-        saveToast.update("Saved ✓");
+        saveToast.update("Saved ✓", "success");
         setTimeout(() => saveToast.dismiss(), 1200);
       })
       .catch((err) => {
         this.onError("save", err);
-        saveToast.dismiss();
-        Toast.show("Save failed. Please try again.", "error");
+        // Turn the sticky "Saving…" toast into a visible error that keeps the
+        // HTTP status / server message instead of leaving it stuck.
+        saveToast.update(`Save failed — ${this._formatError(err)}`, "error");
       })
       .finally(() => {
         this._isSaving = false;
       });
+  }
+
+  /**
+   * Produces a concise, human-readable error string with HTTP context.
+   * @param {unknown} err
+   * @returns {string}
+   */
+  _formatError(err) {
+    if (!err) return "Unknown error";
+    if (typeof err === "string") return err;
+    if (err.status === 401) {
+      return "HTTP 401: session expired — reload the page and sign in again.";
+    }
+    const message = err.message || "Request failed";
+    const code =
+      err.code !== undefined && err.code !== err.status
+        ? ` (code ${err.code})`
+        : "";
+    return `${message}${code}`;
   }
 
   _uploadData(data) {
@@ -665,7 +834,7 @@ class Editor {
 
     formData.append("data", JSON.stringify(data));
     formData.append("action", API_SAVE);
-    formData.append("csrf_token", this._csrfToken);
+    formData.append("csrf_token", this._saveCsrfToken);
 
     return api.newRequest(API_URL, formData);
   }
@@ -676,7 +845,7 @@ class Editor {
 
     formData.append("file", file);
     formData.append("action", API_UPLOAD);
-    formData.append("csrf_token", this._csrfToken);
+    formData.append("csrf_token", this._uploadCsrfToken);
 
     return api.newRequest(API_URL, formData);
   }

@@ -20,7 +20,7 @@ function get_sanitizedform(array $args): array
         'imagesfolder' => sanitize_image_folder($args['imagesfolder'] ?? $args['imagefolder'] ?? null),
         'description' => isset($args['description']) ? sanitize_text($args['description']) : null,
         'note' => isset($args['note']) ? sanitize_text($args['note']) : null,
-        'sortorder' => isset($args['sortorder']) && in_array($args['sortorder'], ['asc', 'desc']) ? $args['sortorder'] : 'asc',
+        'sortorder' => isset($args['sortorder']) && in_array($args['sortorder'], ['asc', 'desc', 'custom']) ? $args['sortorder'] : 'asc',
         'favicon' => isset($_FILES['favicon']) && strlen($_FILES['favicon']['name']) ? $_FILES['favicon'] : null,
         'socialimage' => isset($_FILES['socialimage']) && $_FILES['socialimage']['name'] ? $_FILES['socialimage'] : null,
     ];

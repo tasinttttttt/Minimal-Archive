@@ -43,6 +43,25 @@
 .Image__container {
   overflow: hidden;
   text-align: center;
+  position: relative;
+}
+
+// Blurred thumbnail shown over the image while the full version loads.
+.Image__blur {
+  position: absolute;
+  inset: -2em;
+  z-index: 1;
+  background-position: center;
+  background-size: cover;
+  filter: blur(18px);
+  transform: scale(1.05);
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.35s ease;
+}
+
+.Image__blur--hidden {
+  opacity: 0;
 }
 
 .Gallery--inactive {

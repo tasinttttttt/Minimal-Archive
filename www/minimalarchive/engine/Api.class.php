@@ -61,6 +61,7 @@ class Api
                     'extension' => $savedExtension
                 ];
             }
+            invalidate_image_manifest($this->imageFolder);
             json_response('ok', 200, $data);
         } catch (\Exception $e) {
             json_response($e->getMessage(), 400);
@@ -110,6 +111,9 @@ class Api
         try {
             $meta = $this->readRawMeta();
             $result = [];
+            $requestedSortOrder = isset($data['sortorder']) && is_string($data['sortorder'])
+                ? $data['sortorder']
+                : null;
             foreach ($data as $key => $value) {
                 if ($key === 'images' || is_array($value) || !in_array($key, self::ALLOWED_META_KEYS, true)) {
                     continue;
@@ -120,7 +124,7 @@ class Api
                     'bgcolor' => sanitize_hex_color($value, '#c0c0c0'),
                     'textcolor' => sanitize_hex_color($value, '#333'),
                     'fontfamily' => sanitize_font_family($value),
-                    'sortorder' => in_array($value, ['asc', 'desc'], true) ? $value : 'asc',
+                    'sortorder' => in_array($value, ['asc', 'desc', 'custom'], true) ? $value : 'asc',
                     default => trim((string) $value),
                 };
                 if (array_key_exists($key, $meta)) {
@@ -142,6 +146,20 @@ class Api
                     $result['images'] = [];
                 }
             }
+            invalidate_image_manifest($this->imageFolder);
+
+            if ($requestedSortOrder === 'custom' && array_key_exists('images', $data)) {
+                $order = [];
+                foreach ($result['images'] ?? [] as $payload) {
+                    if (is_array($payload) && isset($payload['filename'])) {
+                        $order[] = htmlspecialchars_decode((string) $payload['filename'], ENT_QUOTES);
+                    }
+                }
+                save_image_order($this->imageFolder, $order);
+            } elseif ($requestedSortOrder === 'asc' || $requestedSortOrder === 'desc') {
+                delete_image_order($this->imageFolder);
+            }
+
             json_response('ok', 200, $result);
         } catch (\Exception $e) {
             json_response($e->getMessage(), 500);

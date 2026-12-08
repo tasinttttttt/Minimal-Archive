@@ -202,4 +202,96 @@ final class FunctionsTest extends TestCase
         $this->assertSame('nested/images', image_folder_relative('/nested/images/'));
         $this->assertSame('images', image_folder_relative(ROOT_FOLDER . DS . 'images'));
     }
+
+    public function testOrderImagesByNames(): void
+    {
+        $images = ['b.jpg', 'a.jpg', 'c.jpg', 'd.jpg'];
+        $ordered = order_images_by_names($images, ['c.jpg', 'a.jpg']);
+
+        $this->assertSame(['c.jpg', 'a.jpg', 'b.jpg', 'd.jpg'], $ordered);
+    }
+
+    public function testOrderImagesByNamesDecodesEscapedNames(): void
+    {
+        $images = ['a&amp;b.jpg', 'z.jpg'];
+        $ordered = order_images_by_names($images, ['a&b.jpg']);
+
+        $this->assertSame(['a&amp;b.jpg', 'z.jpg'], $ordered);
+    }
+
+    public function testImageOrderRoundTrip(): void
+    {
+        $folder = ROOT_FOLDER . DS . 'tests-order-' . bin2hex(random_bytes(4));
+        @mkdir($folder, 0755, true);
+
+        try {
+            $this->assertSame([], get_image_order($folder));
+
+            $this->assertTrue(save_image_order($folder, ['c.jpg', '../a.jpg', 'b.jpg', 'c.jpg']));
+            $this->assertSame(['c.jpg', 'a.jpg', 'b.jpg'], get_image_order($folder));
+
+            delete_image_order($folder);
+            $this->assertSame([], get_image_order($folder));
+        } finally {
+            delete_image_order($folder);
+            @rmdir($folder);
+        }
+    }
+
+    public function testGetImagesInFolderCustomOrder(): void
+    {
+        $folder = ROOT_FOLDER . DS . 'tests-custom-' . bin2hex(random_bytes(4));
+        @mkdir($folder, 0755, true);
+        file_put_contents($folder . DS . 'a.jpg', '');
+        file_put_contents($folder . DS . 'b.jpg', '');
+        file_put_contents($folder . DS . 'c.jpg', '');
+
+        try {
+            $this->assertSame(['a.jpg', 'b.jpg', 'c.jpg'], getImagesInFolder($folder, 'asc'));
+
+            save_image_order($folder, ['c.jpg', 'a.jpg']);
+            $this->assertSame(['c.jpg', 'a.jpg', 'b.jpg'], getImagesInFolder($folder, 'custom'));
+
+            // Files added through the app invalidate the manifest; unknown/new
+            // files are appended alphabetically after the saved ones.
+            file_put_contents($folder . DS . 'd.jpg', '');
+            invalidate_image_manifest($folder);
+            $this->assertSame(['c.jpg', 'a.jpg', 'b.jpg', 'd.jpg'], getImagesInFolder($folder, 'custom'));
+        } finally {
+            invalidate_image_manifest($folder);
+            delete_image_order($folder);
+            foreach (['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'] as $name) {
+                @unlink($folder . DS . $name);
+            }
+            @rmdir($folder);
+        }
+    }
+
+    public function testImageManifestCacheAndInvalidation(): void
+    {        $basename = 'tests-manifest-' . bin2hex(random_bytes(4));
+        $folder = ROOT_FOLDER . DS . $basename;
+        @mkdir($folder, 0755, true);
+        file_put_contents($folder . DS . 'b.jpg', '');
+        file_put_contents($folder . DS . 'a.jpg', '');
+
+        try {
+            $first = get_images_in_folder_cached($folder, ['jpg']);
+            $this->assertSame(['a.jpg', 'b.jpg'], $first);
+            $this->assertFileExists(image_manifest_path($folder));
+
+            file_put_contents($folder . DS . 'c.jpg', '');
+            invalidate_image_manifest($folder);
+            $this->assertFileDoesNotExist(image_manifest_path($folder));
+
+            $second = get_images_in_folder_cached($folder, ['jpg']);
+            $this->assertSame(['a.jpg', 'b.jpg', 'c.jpg'], $second);
+        } finally {
+            invalidate_image_manifest($folder);
+            delete_image_order($folder);
+            @unlink($folder . DS . 'a.jpg');
+            @unlink($folder . DS . 'b.jpg');
+            @unlink($folder . DS . 'c.jpg');
+            @rmdir($folder);
+        }
+    }
 }

@@ -103,19 +103,43 @@ export class Fetch {
       "Content-Type": "application/json",
     },
   ) {
+    function toError(response, payload) {
+      const message =
+        (payload && payload.message) ||
+        response.statusText ||
+        "Request failed";
+      // Keep the HTTP status in the message so callers can surface context
+      // even when the server responds with an empty body (e.g. a bare 401).
+      const error = new Error(`HTTP ${response.status}: ${message}`);
+      error.status = response.status;
+      error.code = payload && payload.code !== undefined
+        ? payload.code
+        : response.status;
+      error.data = payload ? payload.data : null;
+      return error;
+    }
+
     function processResponse(response) {
-      return new Promise((resolve, reject) => {
-        // will resolve or reject depending on status, will pass both "status" and "data" in either case
-        let func;
-        response.status < 400 ? (func = resolve) : (func = reject);
-        response.json().then((data) =>
-          func({
-            status: response.status,
-            code: data.code,
-            data: data.data,
-            message: data.message,
-          }),
-        );
+      // Read as text first: error responses may be empty or non-JSON, and a
+      // failed response.json() used to leave the promise pending forever.
+      return response.text().then((body) => {
+        let payload = {};
+        if (body) {
+          try {
+            payload = JSON.parse(body);
+          } catch {
+            payload = { message: body.slice(0, 200) };
+          }
+        }
+        if (!response.ok) {
+          return Promise.reject(toError(response, payload));
+        }
+        return {
+          status: response.status,
+          code: payload.code,
+          data: payload.data,
+          message: payload.message,
+        };
       });
     }
 
@@ -126,21 +150,12 @@ export class Fetch {
       delete requestHeaders["Content-Type"];
     }
 
-    return new Promise((resolve, reject) => {
-      fetch(url, {
-        method: "POST",
-        body: request,
-        credentials: credentials,
-        headers: requestHeaders,
-      })
-        .then(processResponse)
-        .then((response) => {
-          resolve(response);
-        })
-        .catch((response) => {
-          reject(response.message);
-        });
-    });
+    return fetch(url, {
+      method: "POST",
+      body: request,
+      credentials: credentials,
+      headers: requestHeaders,
+    }).then(processResponse);
   }
 }
 

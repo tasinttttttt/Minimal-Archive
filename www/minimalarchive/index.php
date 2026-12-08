@@ -16,7 +16,7 @@ $note = array_key_exists('note', $meta) ? sanitize_html(html_entity_decode($meta
 $bgcolor = array_key_exists('bgcolor', $meta) && $meta['bgcolor'] ? sanitize_hex_color($meta['bgcolor'], '#c0c0c0') : '#c0c0c0';
 $textcolor = array_key_exists('textcolor', $meta) && $meta['textcolor'] ? sanitize_hex_color($meta['textcolor'], '#333') : '#333';
 $fontfamily = array_key_exists('fontfamily', $meta) && $meta['fontfamily'] ? sanitize_font_family($meta['fontfamily']) : default_font_family();
-$sortorder = array_key_exists('sortorder', $meta) && in_array($meta['sortorder'], ['asc', 'desc']) ? $meta['sortorder'] : 'asc';
+$sortorder = array_key_exists('sortorder', $meta) && in_array($meta['sortorder'], ['asc', 'desc', 'custom'], true) ? $meta['sortorder'] : 'asc';
 $error = null;
 try {
     $images = getImagesInFolder($imagesdir, $sortorder);

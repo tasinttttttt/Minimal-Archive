@@ -125,7 +125,7 @@ if ($access_granted):
     $bgcolor = array_key_exists('bgcolor', $meta) && $meta['bgcolor'] ? sanitize_hex_color($meta['bgcolor'], '#c0c0c0') : '#c0c0c0';
     $textcolor = array_key_exists('textcolor', $meta) && $meta['textcolor'] ? sanitize_hex_color($meta['textcolor'], '#333') : '#333';
     $fontfamily = array_key_exists('fontfamily', $meta) && $meta['fontfamily'] ? sanitize_font_family($meta['fontfamily']) : default_font_family();
-    $sortorder = array_key_exists('sortorder', $meta) && in_array($meta['sortorder'], ['asc', 'desc']) ? $meta['sortorder'] : 'asc';
+    $sortorder = array_key_exists('sortorder', $meta) && in_array($meta['sortorder'], ['asc', 'desc', 'custom'], true) ? $meta['sortorder'] : 'asc';
     $fonts = getFontsInFolder('assets/fonts');
 
     $error = null;
@@ -286,6 +286,7 @@ if ($access_granted):
                                     <select name="sort_order" id="sort_order">
                                         <option value="asc" <?= $sortorder === 'asc' ? "selected='selected'" : '' ?>><?= translate('sort_ascending') ?></option>
                                         <option value="desc" <?= $sortorder === 'desc' ? "selected='selected'" : '' ?>><?= translate('sort_descending') ?></option>
+                                        <option value="custom" <?= $sortorder === 'custom' ? "selected='selected'" : '' ?>><?= translate('sort_custom') ?></option>
                                     </select>
                                 </div>
                             </div>

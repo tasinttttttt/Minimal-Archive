@@ -185,9 +185,10 @@ function getFontStyle(?array $font = null)
 }
 
 /**
- * Returns an array of images in folder
+ * Returns an array of images in folder.
+ * Supports 'asc', 'desc', and 'custom' (drag order persisted as JSON).
  * @param  string|null $folder
- * @param  string      $order   Sort order: 'asc' or 'desc'
+ * @param  string      $order   Sort order: 'asc', 'desc', or 'custom'
  * @return array
  */
 function getImagesInFolder(?string $folder = null, string $order = 'asc')
@@ -202,7 +203,14 @@ function getImagesInFolder(?string $folder = null, string $order = 'asc')
         'bmp'
     );
     try {
-        $images = getFilenamesInFolder($folder, $supported_formats);
+        $images = get_images_in_folder_cached((string) $folder, $supported_formats);
+        if ($order === 'custom') {
+            $customOrder = get_image_order((string) $folder);
+            if (count($customOrder)) {
+                return order_images_by_names($images, $customOrder);
+            }
+            $order = 'asc';
+        }
         usort($images, function ($a, $b) use ($order) {
             if ($order === 'desc') {
                 return strcasecmp($b, $a);
@@ -213,6 +221,207 @@ function getImagesInFolder(?string $folder = null, string $order = 'asc')
     } catch (Exception $e) {
         throw $e;
     }
+}
+
+/**
+ * Reads a folder listing from its JSON manifest, or scans and caches it.
+ */
+function get_images_in_folder_cached(string $folder, array $supported_formats): array
+{
+    if ($folder === '') {
+        throw new Exception('no_folder');
+    }
+
+    $directory = image_directory_path($folder);
+    if (!is_dir($directory)) {
+        throw new Exception('no_folder');
+    }
+
+    $manifestFile = image_manifest_path($folder);
+    $signature = image_manifest_signature($directory);
+    $cached = @file_get_contents($manifestFile);
+    if ($cached !== false) {
+        $manifest = json_decode($cached, true);
+        if (
+            is_array($manifest)
+            && ($manifest['signature'] ?? '') === $signature
+            && is_array($manifest['images'] ?? null)
+        ) {
+            return array_values(array_filter($manifest['images'], 'is_string'));
+        }
+    }
+
+    $images = getFilenamesInFolder($directory, $supported_formats);
+    write_image_manifest($manifestFile, $signature, $images);
+    return $images;
+}
+
+/**
+ * Signature used to invalidate a cached folder listing.
+ */
+function image_manifest_signature(string $directory): string
+{
+    return (string) @filemtime($directory) . ':' . (string) @fileinode($directory);
+}
+
+/**
+ * Atomically writes the cached folder listing.
+ */
+function write_image_manifest(string $file, string $signature, array $images): void
+{
+    $directory = dirname($file);
+    if (!is_dir($directory) && !@mkdir($directory, 0755, true) && !is_dir($directory)) {
+        return;
+    }
+
+    $payload = json_encode(
+        ['signature' => $signature, 'images' => array_values(array_map('strval', $images))],
+        JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+    );
+    if ($payload === false) {
+        return;
+    }
+
+    $tmp = $file . '.' . getmypid() . '.' . bin2hex(random_bytes(4)) . '.tmp';
+    if (@file_put_contents($tmp, $payload, LOCK_EX) === false) {
+        @unlink($tmp);
+        return;
+    }
+    if (!@rename($tmp, $file)) {
+        @unlink($tmp);
+    }
+}
+
+/**
+ * Drops the cached folder listing after files change.
+ */
+function invalidate_image_manifest(?string $folder): void
+{
+    if ($folder === null || $folder === '') {
+        return;
+    }
+    @unlink(image_manifest_path($folder));
+}
+
+/**
+ * Cache file for a folder listing.
+ */
+function image_manifest_path(string $folder): string
+{
+    return IMAGE_MANIFEST_FOLDER . DS . sha1(image_folder_relative($folder)) . '.json';
+}
+
+/**
+ * Persisted custom drag order for a folder.
+ */
+function image_order_path(string $folder): string
+{
+    return IMAGE_ORDER_FOLDER . DS . sha1(image_folder_relative($folder)) . '.json';
+}
+
+/**
+ * Reads the persisted custom order, if any.
+ */
+function get_image_order(string $folder): array
+{
+    $file = image_order_path($folder);
+    if (!is_file($file)) {
+        return [];
+    }
+
+    $data = json_decode((string) @file_get_contents($file), true);
+    if (is_array($data) && isset($data['order']) && is_array($data['order'])) {
+        $data = $data['order'];
+    }
+    if (!is_array($data)) {
+        return [];
+    }
+
+    $order = [];
+    foreach ($data as $name) {
+        if (!is_string($name)) {
+            continue;
+        }
+        $name = basename(str_replace('\\', '/', $name));
+        if ($name === '' || $name === '.' || $name === '..') {
+            continue;
+        }
+        $order[] = $name;
+    }
+    return array_values(array_unique($order));
+}
+
+/**
+ * Writes the custom drag order as JSON. No database required.
+ */
+function save_image_order(string $folder, array $filenames): bool
+{
+    $file = image_order_path($folder);
+    $directory = dirname($file);
+    if (!is_dir($directory) && !@mkdir($directory, 0755, true) && !is_dir($directory)) {
+        return false;
+    }
+
+    $order = [];
+    foreach ($filenames as $name) {
+        if (!is_string($name)) {
+            continue;
+        }
+        $name = basename(str_replace('\\', '/', $name));
+        if ($name === '' || $name === '.' || $name === '..') {
+            continue;
+        }
+        $order[] = $name;
+    }
+    $order = array_values(array_unique($order));
+
+    $payload = json_encode(['order' => $order], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($payload === false) {
+        return false;
+    }
+
+    $tmp = $file . '.' . getmypid() . '.' . bin2hex(random_bytes(4)) . '.tmp';
+    if (@file_put_contents($tmp, $payload, LOCK_EX) === false) {
+        @unlink($tmp);
+        return false;
+    }
+    if (!@rename($tmp, $file)) {
+        @unlink($tmp);
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Removes the custom order (used when switching back to alphabetical).
+ */
+function delete_image_order(string $folder): void
+{
+    @unlink(image_order_path($folder));
+}
+
+/**
+ * Applies a persisted custom order to a list of escaped filenames.
+ */
+function order_images_by_names(array $images, array $names): array
+{
+    $remaining = [];
+    foreach ($images as $image) {
+        $raw = htmlspecialchars_decode((string) $image, ENT_QUOTES);
+        $remaining[$raw] = $image;
+    }
+
+    $ordered = [];
+    foreach ($names as $name) {
+        if (array_key_exists($name, $remaining)) {
+            $ordered[] = $remaining[$name];
+            unset($remaining[$name]);
+        }
+    }
+
+    $rest = array_values($remaining);
+    usort($rest, static fn ($a, $b): int => strcasecmp((string) $a, (string) $b));
+    return array_merge($ordered, $rest);
 }
 
 /**
@@ -233,16 +442,22 @@ function image_folder_relative(string $folder): string
 }
 
 /**
+ * Absolute path to the configured image folder.
+ */
+function image_directory_path(string $folder): string
+{
+    $relative = image_folder_relative($folder);
+    return $relative === ''
+        ? ROOT_FOLDER
+        : ROOT_FOLDER . DS . str_replace('/', DS, $relative);
+}
+
+/**
  * Absolute path to an image inside a configured image folder.
  */
 function image_source_path(string $folder, string $filename): string
 {
-    $relative = image_folder_relative($folder);
-    $directory = $relative === ''
-        ? ROOT_FOLDER
-        : ROOT_FOLDER . DS . str_replace('/', DS, $relative);
-
-    return $directory . DS . basename($filename);
+    return image_directory_path($folder) . DS . basename($filename);
 }
 
 /**

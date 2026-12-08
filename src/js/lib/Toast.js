@@ -43,8 +43,16 @@ export function show(message, type = "error", duration = TOAST_DURATION_MS) {
     setTimeout(remove, 300);
   };
 
-  const update = (msg) => {
+  const update = (msg, type) => {
     msgEl.textContent = msg;
+    if (type) {
+      toast.classList.remove(
+        "Toast--error",
+        "Toast--info",
+        "Toast--success",
+      );
+      toast.classList.add(`Toast--${type}`);
+    }
   };
 
   toast.querySelector(".Toast__close").addEventListener("click", dismiss);

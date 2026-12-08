@@ -55,6 +55,7 @@
   "sort_order": "Sort order",
   "sort_ascending": "Ascending (A→Z)",
   "sort_descending": "Descending (Z→A)",
-  "welcome_reorder_notice": "Reorder the images by renaming them.",
+  "sort_custom": "Custom (drag to arrange)",
+  "welcome_reorder_notice": "Drag the images to change their order.",
   "yes": "Yes"
 }

@@ -73,6 +73,8 @@ class Image {
     this._active = active;
     this._status = false;
     this._editable = editable;
+    this._blur = null;
+    this._blurToken = 0;
 
     this.applyStyle();
     if (this._active) {
@@ -135,14 +137,20 @@ class Image {
 
     if (this._status) {
       const full = img.getAttribute("data-full");
-      if (full && img.getAttribute("src") !== full) {
+      if (!full) {
+        this._hideBlurPlaceholder();
+        return;
+      }
+      if (img.getAttribute("src") !== full) {
         img.removeAttribute("srcset");
         img.removeAttribute("sizes");
         img.src = full;
+        this._showBlurPlaceholder(img);
       }
       return;
     }
 
+    this._hideBlurPlaceholder();
     const src = img.getAttribute("data-src");
     const srcset = img.getAttribute("data-srcset");
     const sizes = img.getAttribute("data-sizes");
@@ -151,6 +159,51 @@ class Image {
     if (sizes) img.setAttribute("sizes", sizes);
     else img.removeAttribute("sizes");
     if (src) img.src = src;
+  }
+
+  /**
+   * Covers the enlarging image with its blurred thumbnail until the full
+   * image has loaded, so there is no low-res flash.
+   */
+  _showBlurPlaceholder(img) {
+    const container = img.parentElement;
+    if (!container) return;
+
+    // The full image is already decoded; no placeholder needed.
+    if (img.complete && img.naturalWidth > 0) {
+      this._hideBlurPlaceholder();
+      return;
+    }
+
+    const thumb =
+      img.getAttribute("data-src") || img.currentSrc || img.getAttribute("src");
+    if (!thumb) return;
+
+    let blur = container.querySelector(".Image__blur");
+    if (!blur) {
+      blur = document.createElement("div");
+      blur.className = "Image__blur";
+      blur.setAttribute("aria-hidden", "true");
+      container.insertBefore(blur, img);
+    }
+    blur.style.backgroundImage = `url("${thumb}")`;
+    blur.classList.remove("Image__blur--hidden");
+    this._blur = blur;
+
+    const token = (this._blurToken += 1);
+    const reveal = () => {
+      if (this._blurToken !== token) return;
+      blur.classList.add("Image__blur--hidden");
+      this._blur = null;
+    };
+    img.addEventListener("load", reveal, { once: true });
+    img.addEventListener("error", reveal, { once: true });
+  }
+
+  _hideBlurPlaceholder() {
+    this._blurToken += 1;
+    this._blur?.remove();
+    this._blur = null;
   }
 
   generateDom(src, filename, caption) {
@@ -166,6 +219,7 @@ class Image {
 
   destroy() {
     this.deactivate(true);
+    this._hideBlurPlaceholder();
     if (this._captionSelector) {
       this._captionSelector.removeEventListener("input", this.updateCaption);
     }

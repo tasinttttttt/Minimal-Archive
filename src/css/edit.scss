@@ -94,6 +94,16 @@ main {
   cursor: text;
 }
 
+/* Drag-to-reorder (editor only) */
+.Image__container[draggable="true"] {
+  cursor: grab;
+}
+
+.Image--dragging {
+  opacity: 0.5;
+  cursor: grabbing;
+}
+
 .pure-button {
   font-family: variables.$defaultFont;
 }

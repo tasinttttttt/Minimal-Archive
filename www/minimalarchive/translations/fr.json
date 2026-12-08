@@ -55,6 +55,7 @@
   "sort_order": "Ordre de tri",
   "sort_ascending": "Croissant (A→Z)",
   "sort_descending": "Décroissant (Z→A)",
-  "welcome_reorder_notice": "Réorganiser les images en les renommant, '1-lorem' vient avant '2-ipsum'!",
+  "sort_custom": "Personnalisé (glisser pour organiser)",
+  "welcome_reorder_notice": "Glissez les images pour changer leur ordre.",
   "yes": "Oui"
 }

@@ -26,6 +26,11 @@ define('VAR_FOLDER', (
 define('THUMBNAIL_WIDTHS', [400, 800, 1200]);
 define('THUMBNAIL_CACHE_FOLDER', VAR_FOLDER . DS . 'thumbnails');
 
+// Folder listings are cached so galleries do not scan the image folder on
+// every request. Custom drag order is stored as JSON next to it.
+define('IMAGE_MANIFEST_FOLDER', VAR_FOLDER . DS . 'manifests');
+define('IMAGE_ORDER_FOLDER', VAR_FOLDER . DS . 'orders');
+
 define('DEFAULT_ACCOUNTFILE', VAR_FOLDER . DS . '.account');
 define('DEFAULT_SESSIONSFILE', VAR_FOLDER . DS . '.sessions');
 define('DEFAULT_LOGFILE', VAR_FOLDER . DS . 'debug.log');
