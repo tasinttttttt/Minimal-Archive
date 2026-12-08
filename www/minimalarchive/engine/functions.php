@@ -1094,15 +1094,59 @@ function get_sessions(): array
 }
 
 /**
+ * Recursively deletes a file or directory.
+ * Directories are emptied first so cache folders such as
+ * var/manifests, var/orders, and var/thumbnails do not trip unlink().
+ *
+ * @param  string $path
+ * @return bool
+ */
+function remove_path(string $path): bool
+{
+    if (is_link($path) || is_file($path)) {
+        return @unlink($path);
+    }
+
+    if (!is_dir($path)) {
+        return false;
+    }
+
+    $entries = @scandir($path);
+    if ($entries === false) {
+        return false;
+    }
+
+    $ok = true;
+    foreach ($entries as $entry) {
+        if ($entry === '.' || $entry === '..') {
+            continue;
+        }
+        if (!remove_path($path . DS . $entry)) {
+            $ok = false;
+        }
+    }
+
+    return @rmdir($path) && $ok;
+}
+
+/**
  * Deletes everything in the var folder except defaults
  * @return void
  */
 function clean_installation()
 {
     $files = glob(VAR_FOLDER . DS . '*');
+    if (!is_array($files)) {
+        return;
+    }
     foreach ($files as $file) {
-        if (is_file($file) && $file !== DEFAULT_ACCOUNTFILE && $file !== DEFAULT_METAFILE) {
-            unlink($file);
+        if ($file === DEFAULT_ACCOUNTFILE || $file === DEFAULT_METAFILE) {
+            continue;
+        }
+        if (is_dir($file)) {
+            remove_path($file);
+        } elseif (is_file($file) || is_link($file)) {
+            @unlink($file);
         }
     }
 }
@@ -1115,22 +1159,24 @@ function clean_installation()
 function uninstall(bool $deleteimages = false)
 {
     $meta = file_exists(DEFAULT_METAFILE) ? textFileToArray(DEFAULT_METAFILE) : null;
-    $files = glob(VAR_FOLDER . DS . '{,.}[!.,!..]*', GLOB_MARK | GLOB_BRACE);
+    $files = glob(VAR_FOLDER . DS . '{,.}[!.,!..]*', GLOB_BRACE);
     foreach ($files as $file) {
-        unlink($file);
+        remove_path($file);
     }
 
     if (true === $deleteimages) {
         $imagesdir = $meta && count($meta) && array_key_exists('imagesfolder', $meta) ? ROOT_FOLDER . DS . $meta['imagesfolder'] : DEFAULT_IMAGEFOLDER;
 
-        $files = glob($imagesdir . DS . '{,.}[!.,!..]*', GLOB_MARK | GLOB_BRACE);
+        $files = glob($imagesdir . DS . '{,.}[!.,!..]*', GLOB_BRACE);
         foreach ($files as $file) {
-            unlink($file);
+            if (is_file($file) || is_link($file)) {
+                @unlink($file);
+            }
         }
     }
 
     if ($meta) {
-        unlink(DEFAULT_METAFILE);
+        @unlink(DEFAULT_METAFILE);
     }
 }
 

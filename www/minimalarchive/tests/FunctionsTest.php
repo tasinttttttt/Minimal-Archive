@@ -294,4 +294,28 @@ final class FunctionsTest extends TestCase
             @rmdir($folder);
         }
     }
+
+    public function testRemovePathDeletesNestedDirectoriesWithoutWarnings(): void
+    {
+        $folder = ROOT_FOLDER . DS . 'tests-remove-' . bin2hex(random_bytes(4));
+        $nested = $folder . DS . 'manifests';
+        @mkdir($nested, 0755, true);
+        file_put_contents($nested . DS . 'cache.json', '{}');
+        file_put_contents($folder . DS . 'file.txt', 'x');
+
+        $warnings = [];
+        set_error_handler(function (int $errno, string $errstr) use (&$warnings): bool {
+            $warnings[] = $errstr;
+            return true;
+        });
+
+        try {
+            $this->assertTrue(remove_path($folder));
+            $this->assertFalse(file_exists($folder));
+            $this->assertSame([], $warnings);
+        } finally {
+            restore_error_handler();
+            remove_path($folder);
+        }
+    }
 }
