@@ -1,20 +1,31 @@
-name: Build Release Archive
+name: Create Release from www
 
 on:
-  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
 
 jobs:
-  package:
+  release:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Zip Release
+      - name: Zip www folder to runner temp directory
         uses: TheDoctor0/zip-release@0.7.6
         with:
           type: zip
-          filename: minimal-archive.zip
+          filename: ${{ runner.temp }}/minimal-archive-${{ github.ref_name }}.zip
           directory: ./www
           path: .
           exclusions: "bin/* bin/**"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: ${{ runner.temp }}/minimal-archive-${{ github.ref_name }}.zip
+          fail_on_unmatched_files: true
