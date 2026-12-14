@@ -1,9 +1,9 @@
-name: Create Release from www
+name: Tag, Zip www, and Release on master
 
 on:
   push:
-    tags:
-      - "v*"
+    branches:
+      - master
 
 permissions:
   contents: write
@@ -14,12 +14,36 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Compute next calver tag
+        id: tag
+        run: |
+          DATE_PART=$(date -u +"%Y.%-m.%-d")
+          PREFIX="v${DATE_PART}."
+          MAX_INC=$(git tag -l "${PREFIX}*" \
+            | sed "s/^${PREFIX}//" \
+            | grep -E '^[0-9]+$' \
+            | sort -n \
+            | tail -n 1)
+          NEXT_INC=$((${MAX_INC:-0} + 1))
+          TAG="${PREFIX}${NEXT_INC}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Create and push tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag "${{ steps.tag.outputs.tag }}"
+          git push origin "${{ steps.tag.outputs.tag }}"
 
       - name: Zip www folder to runner temp directory
         uses: TheDoctor0/zip-release@0.7.6
         with:
           type: zip
-          filename: ${{ runner.temp }}/minimal-archive-${{ github.ref_name }}.zip
+          filename: ${{ runner.temp }}/minimal-archive-${{ steps.tag.outputs.tag }}.zip
           directory: ./www
           path: .
           exclusions: "bin/* bin/**"
@@ -27,5 +51,6 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          files: ${{ runner.temp }}/minimal-archive-${{ github.ref_name }}.zip
+          tag_name: ${{ steps.tag.outputs.tag }}
+          files: ${{ runner.temp }}/minimal-archive-${{ steps.tag.outputs.tag }}.zip
           fail_on_unmatched_files: true
