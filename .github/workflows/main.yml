@@ -46,7 +46,7 @@ jobs:
           filename: ${{ runner.temp }}/minimal-archive-${{ steps.tag.outputs.tag }}.zip
           directory: ./www
           path: .
-          exclusions: "bin/* bin/**"
+          exclusions: "./bin phpunit.xml composer.lock"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
