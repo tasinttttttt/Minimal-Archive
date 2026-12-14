@@ -1,0 +1,7 @@
+- name: Zip Release
+  uses: TheDoctor0/zip-release@0.7.6
+  with:
+    filename: minimal-archive.zip
+    path: ./
+    directory: ./www
+    exclusions: ./bin
